@@ -1,3 +1,28 @@
+# Java
+*.class
+hs_err_pid*
+replay_pid*
+
+# Maven
+target/
+
+# Application logs
+*.log
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# Local Spring Boot configuration
+application-local.properties
+application-local.yml
+application-local.yaml
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
 # Compiled class file
 *.class
 

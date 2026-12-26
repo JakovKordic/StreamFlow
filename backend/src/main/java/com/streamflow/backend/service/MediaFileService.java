@@ -3,15 +3,33 @@ package com.streamflow.backend.service;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
+import com.streamflow.backend.config.StorageProperties;
+import java.io.IOException;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class MediaFileService {
+    private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
+            "video/mp4",
+            "video/webm",
+            "audio/mpeg",
+            "audio/wav",
+            "audio/ogg"
+    );
+    private final StorageProperties storageProperties;
     private final MediaFileRepository mediaFileRepository;
+    private final StorageService storageService;
 
-    public MediaFileService(MediaFileRepository mediaFileRepository) {
+    public MediaFileService(
+            StorageProperties storageProperties,
+            MediaFileRepository mediaFileRepository,
+            StorageService storageService) {
+        this.storageProperties = storageProperties;
         this.mediaFileRepository = mediaFileRepository;
+        this.storageService = storageService;
     }
 
     @Transactional
@@ -21,5 +39,44 @@ public class MediaFileService {
                         "Media file not found with id: " + mediaFileId
                 ));
         mediaFile.markAsProcessing();
+    }
+
+    public MediaFile upload(MultipartFile file) throws IOException {
+        validateFile(file);
+
+        String storageFilename = storageService.store(file);
+
+        try {
+            MediaFile mediaFile = new MediaFile(
+                    file.getOriginalFilename() != null
+                            ? file.getOriginalFilename()
+                            : "unnamed",
+                    file.getContentType(),
+                    file.getSize(),
+                    storageFilename
+            );
+            return mediaFileRepository.save(mediaFile);
+        } catch (RuntimeException exception) {
+            try {
+                storageService.delete(storageFilename);
+            } catch (IOException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+
+            throw exception;
+        }
+    }
+
+    private void validateFile(MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("File cannot be empty.");
+        }
+        if (file.getSize() > storageProperties.getMaxFileSize()) {
+            throw new IllegalArgumentException("File exceeds the maximum allowed size.");
+        }
+        if (file.getContentType() == null
+                || !ALLOWED_CONTENT_TYPES.contains(file.getContentType())) {
+            throw new IllegalArgumentException("Unsupported file type.");
+        }
     }
 }

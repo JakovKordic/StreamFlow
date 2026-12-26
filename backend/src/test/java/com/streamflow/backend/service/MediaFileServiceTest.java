@@ -1,25 +1,36 @@
 package com.streamflow.backend.service;
 
-
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
+import com.streamflow.backend.config.StorageProperties;
+
+import java.io.IOException;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 @ExtendWith(MockitoExtension.class)
 public class MediaFileServiceTest {
     @Mock
     private MediaFileRepository mediaFileRepository;
+    @Mock
+    private StorageProperties storageProperties;
+    @Mock
+    private StorageService storageService;
     @InjectMocks
     private MediaFileService mediaFileService;
     @Test
@@ -69,5 +80,33 @@ public class MediaFileServiceTest {
                 IllegalStateException.class,
                 () -> mediaFileService.startProcessing(1L)
         );
+    }
+    @Test
+    void shouldUploadFileSuccessfully() throws IOException {
+        when(storageProperties.getMaxFileSize())
+                .thenReturn(500L * 1024 * 1024);
+
+        byte[] content = "test video content".getBytes();
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                content
+        );
+        when(storageService.store(file))
+                .thenReturn("generated-uuid");
+
+        when(mediaFileRepository.save(any(MediaFile.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        MediaFile uploadedFile = mediaFileService.upload(file);
+
+        assertEquals("video.mp4", uploadedFile.getFilename());
+        assertEquals(MediaStatus.UPLOADED, uploadedFile.getMediaStatus());
+        assertEquals("generated-uuid", uploadedFile.getStoragePath());
+
+        verify(storageService).store(file);
+        verify(mediaFileRepository).save(any(MediaFile.class));
     }
 }

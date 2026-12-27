@@ -109,4 +109,42 @@ public class MediaFileServiceTest {
         verify(storageService).store(file);
         verify(mediaFileRepository).save(any(MediaFile.class));
     }
+
+    @Test
+    void shouldReturnMediaFileWhenItExists() {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileRepository.findById(1L))
+                .thenReturn(Optional.of(mediaFile));
+
+        MediaFile result = mediaFileService.getMediaFile(1L);
+
+        assertEquals("video.mp4", result.getFilename());
+        assertEquals(MediaStatus.UPLOADED, result.getMediaStatus());
+
+        verify(mediaFileRepository).findById(1L);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenRetrievingNonexistentMediaFile() {
+        when(mediaFileRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        MediaFileNotFoundException exception = assertThrows(
+                MediaFileNotFoundException.class,
+                () -> mediaFileService.getMediaFile(999L)
+        );
+
+        assertEquals(
+                "Media file not found with id: 999",
+                exception.getMessage()
+        );
+
+        verify(mediaFileRepository).findById(999L);
+    }
 }

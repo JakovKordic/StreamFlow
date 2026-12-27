@@ -2,6 +2,8 @@ package com.streamflow.backend.controller;
 
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
+import com.streamflow.backend.media.MediaFile;
+import com.streamflow.backend.media.MediaStatus;
 import com.streamflow.backend.service.MediaFileService;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.doThrow;
@@ -18,6 +20,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @WebMvcTest(MediaFileController.class)
 class MediaFileControllerTest {
@@ -104,5 +108,38 @@ class MediaFileControllerTest {
         )
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Unsupported file type."));
+    }
+
+    @Test
+    void shouldReturnMediaFileWhenItExists() throws Exception {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileService.getMediaFile(1L))
+                .thenReturn(mediaFile);
+
+        mockMvc.perform(get("/api/v1/media/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filename").value("video.mp4"))
+                .andExpect(jsonPath("$.contentType").value("video/mp4"))
+                .andExpect(jsonPath("$.fileSize").value(1024))
+                .andExpect(jsonPath("$.mediaStatus").value("UPLOADED"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRetrievingNonexistentMediaFile() throws Exception {
+        when(mediaFileService.getMediaFile(999L))
+                .thenThrow(new MediaFileNotFoundException(
+                        "Media file not found with id: 999"
+                ));
+
+        mockMvc.perform(get("/api/v1/media/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Media file not found with id: 999"));
     }
 }

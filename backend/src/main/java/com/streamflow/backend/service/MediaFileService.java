@@ -79,4 +79,11 @@ public class MediaFileService {
             throw new IllegalArgumentException("Unsupported file type.");
         }
     }
+
+    public MediaFile getMediaFile(Long mediaFileId) {
+        return mediaFileRepository.findById(mediaFileId)
+                .orElseThrow(() -> new MediaFileNotFoundException(
+                        "Media file not found with id: " + mediaFileId
+                ));
+    }
 }

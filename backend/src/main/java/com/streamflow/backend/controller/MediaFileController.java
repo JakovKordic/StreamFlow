@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.bind.annotation.GetMapping;
 
 @RestController
 @RequestMapping("/api/v1/media")
@@ -47,5 +48,11 @@ public class MediaFileController {
         MediaFileResponse mediaFileResponse = toResponse(mediaFile);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(mediaFileResponse);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<MediaFileResponse> getMediaFile(@PathVariable Long id) {
+        MediaFile mediaFile = mediaFileService.getMediaFile(id);
+        return ResponseEntity.ok(toResponse(mediaFile));
     }
 }

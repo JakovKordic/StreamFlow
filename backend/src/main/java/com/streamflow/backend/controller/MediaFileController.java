@@ -1,11 +1,18 @@
 package com.streamflow.backend.controller;
 
+import com.streamflow.backend.dto.MediaFileResponse;
+import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.service.MediaFileService;
+import java.io.IOException;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/media")
@@ -20,5 +27,25 @@ public class MediaFileController {
     public ResponseEntity<Void> startProcessing(@PathVariable Long id) {
         mediaFileService.startProcessing(id);
         return ResponseEntity.accepted().build();
+    }
+
+    private MediaFileResponse toResponse(MediaFile mediaFile) {
+        return new MediaFileResponse(
+                mediaFile.getId(),
+                mediaFile.getFilename(),
+                mediaFile.getContentType(),
+                mediaFile.getFileSize(),
+                mediaFile.getMediaStatus(),
+                mediaFile.getCreatedAt()
+        );
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<MediaFileResponse> upload(@RequestParam("file") MultipartFile file) throws IOException {
+        MediaFile mediaFile = mediaFileService.upload(file);
+
+        MediaFileResponse mediaFileResponse = toResponse(mediaFile);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(mediaFileResponse);
     }
 }

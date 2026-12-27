@@ -1,5 +1,6 @@
 package com.streamflow.backend.controller;
 
+import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.service.MediaFileService;
 import org.junit.jupiter.api.Test;
@@ -8,10 +9,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 @WebMvcTest(MediaFileController.class)
 class MediaFileControllerTest {
@@ -50,5 +56,53 @@ class MediaFileControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error")
                         .value("Media file must be UPLOADED before processing."));
+    }
+
+    @Test
+    void shouldReturnCreatedWhenFileIsUploaded() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                "test video content".getBytes()
+        );
+
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                19L,
+                "generated-uuid"
+        );
+
+        when(mediaFileService.upload(any(MultipartFile.class)))
+                .thenReturn(mediaFile);
+        mockMvc.perform(
+                multipart("/api/v1/media")
+                        .file(file)
+        )
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.filename").value("video.mp4"))
+                .andExpect(jsonPath("$.contentType").value("video/mp4"))
+                .andExpect(jsonPath("$.fileSize").value(19))
+                .andExpect(jsonPath("$.mediaStatus").value("UPLOADED"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenFileTypeIsUnsupported() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "document.pdf",
+                "application/pdf",
+                "test content".getBytes()
+        );
+
+        doThrow(new IllegalArgumentException("Unsupported file type."))
+                .when(mediaFileService).upload(any(MultipartFile.class));
+        mockMvc.perform(
+                multipart("/api/v1/media")
+                        .file(file)
+        )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Unsupported file type."));
     }
 }

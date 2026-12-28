@@ -1,5 +1,6 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.config.StorageProperties;
 import jakarta.annotation.PostConstruct;
 import java.io.IOException;
@@ -55,7 +56,7 @@ public class StorageService {
             throw new IllegalArgumentException("Invalid storage filename.");
         }
         if (!Files.isRegularFile(file)) {
-            throw new IllegalArgumentException("Stored file not found.");
+            throw new StoredFileNotFoundException("Stored file not found.");
         }
 
         return file;

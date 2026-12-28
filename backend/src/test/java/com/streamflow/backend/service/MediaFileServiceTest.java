@@ -1,6 +1,7 @@
 package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.MediaFileNotFoundException;
+import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
@@ -365,10 +366,10 @@ public class MediaFileServiceTest {
                 .thenReturn(Optional.of(mediaFile));
 
         when(storageService.load("generated-uuid"))
-                .thenThrow(new IllegalArgumentException("Stored file not found."));
+                .thenThrow(new StoredFileNotFoundException("Stored file not found."));
 
         assertThrows(
-                IllegalArgumentException.class,
+                StoredFileNotFoundException.class,
                 () -> mediaFileService.getFilePath(1L)
         );
 

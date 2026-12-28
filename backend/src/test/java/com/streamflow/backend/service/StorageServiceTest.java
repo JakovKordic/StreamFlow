@@ -1,6 +1,7 @@
 package com.streamflow.backend.service;
 
 import com.streamflow.backend.config.StorageProperties;
+import com.streamflow.backend.exception.StoredFileNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
@@ -62,7 +63,7 @@ class StorageServiceTest {
         storageService.init();
 
         assertThrows(
-                IllegalArgumentException.class,
+                StoredFileNotFoundException.class,
                 () -> storageService.load("nonexistent.mp4")
         );
     }

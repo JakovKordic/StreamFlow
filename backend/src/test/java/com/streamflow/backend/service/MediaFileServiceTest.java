@@ -8,6 +8,8 @@ import com.streamflow.backend.config.StorageProperties;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
@@ -146,5 +148,42 @@ public class MediaFileServiceTest {
         );
 
         verify(mediaFileRepository).findById(999L);
+    }
+
+    @Test
+    void shouldReturnAllMediaFiles() {
+        MediaFile firstFile = new MediaFile(
+                "video1.mp4",
+                "video/mp4",
+                1024L,
+                "uuid-1"
+        );
+        MediaFile secondFile = new MediaFile(
+                "video2.mp4",
+                "video/mp4",
+                2048L,
+                "uuid-2"
+        );
+        List<MediaFile> expected = List.of(firstFile, secondFile);
+
+        when(mediaFileRepository.findAll()).thenReturn(expected);
+        List<MediaFile> result = mediaFileService.getAllMediaFiles();
+
+        assertEquals(2, result.size());
+        assertEquals(firstFile, result.get(0));
+
+        assertEquals(secondFile, result.get(1));
+        verify(mediaFileRepository).findAll();
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoMediaFilesExist() {
+        when(mediaFileRepository.findAll()).thenReturn(List.of());
+
+        List<MediaFile> result = mediaFileService.getAllMediaFiles();
+
+        assertTrue(result.isEmpty());
+
+        verify(mediaFileRepository).findAll();
     }
 }

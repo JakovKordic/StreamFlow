@@ -13,6 +13,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -141,5 +144,38 @@ class MediaFileControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error")
                         .value("Media file not found with id: 999"));
+    }
+
+    @Test
+    void shouldReturnAllMediaFiles() throws Exception {
+        MediaFile firstFile = new MediaFile(
+                "video1.mp4", "video/mp4", 1024L, "uuid-1"
+        );
+        MediaFile secondFile = new MediaFile(
+                "video2.mp4", "video/mp4", 2048L, "uuid-2"
+        );
+
+        when(mediaFileService.getAllMediaFiles())
+                .thenReturn(List.of(firstFile, secondFile));
+
+        mockMvc.perform(get("/api/v1/media"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].filename").value("video1.mp4"))
+                .andExpect(jsonPath("$[0].contentType").value("video/mp4"))
+                .andExpect(jsonPath("$[0].fileSize").value(1024))
+                .andExpect(jsonPath("$[0].mediaStatus").value("UPLOADED"))
+                .andExpect(jsonPath("$[1].filename").value("video2.mp4"))
+                .andExpect(jsonPath("$[1].contentType").value("video/mp4"))
+                .andExpect(jsonPath("$[1].fileSize").value(2048))
+                .andExpect(jsonPath("$[1].mediaStatus").value("UPLOADED"));
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoMediaFilesExist() throws Exception {
+        when(mediaFileService.getAllMediaFiles())
+                .thenReturn(List.of());
+        mockMvc.perform(get("/api/v1/media"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 }

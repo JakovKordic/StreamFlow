@@ -5,6 +5,7 @@ import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.config.StorageProperties;
 import java.io.IOException;
+import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,5 +86,9 @@ public class MediaFileService {
                 .orElseThrow(() -> new MediaFileNotFoundException(
                         "Media file not found with id: " + mediaFileId
                 ));
+    }
+
+    public List<MediaFile> getAllMediaFiles() {
+        return mediaFileRepository.findAll();
     }
 }

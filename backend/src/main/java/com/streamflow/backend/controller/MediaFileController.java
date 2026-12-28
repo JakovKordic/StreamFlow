@@ -4,6 +4,8 @@ import com.streamflow.backend.dto.MediaFileResponse;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.service.MediaFileService;
 import java.io.IOException;
+import java.util.List;
+
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.GetMapping;
+
+import javax.print.attribute.standard.Media;
 
 @RestController
 @RequestMapping("/api/v1/media")
@@ -54,5 +58,15 @@ public class MediaFileController {
     public ResponseEntity<MediaFileResponse> getMediaFile(@PathVariable Long id) {
         MediaFile mediaFile = mediaFileService.getMediaFile(id);
         return ResponseEntity.ok(toResponse(mediaFile));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<MediaFileResponse>> getAllMediaFiles(){
+        List<MediaFile> mediaFiles = mediaFileService.getAllMediaFiles();
+        List<MediaFileResponse> responses = mediaFiles.stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(responses);
     }
 }

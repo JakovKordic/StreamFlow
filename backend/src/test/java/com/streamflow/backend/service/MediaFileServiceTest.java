@@ -7,13 +7,12 @@ import com.streamflow.backend.media.MediaStatus;
 import com.streamflow.backend.config.StorageProperties;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class MediaFileServiceTest {
@@ -185,5 +184,131 @@ public class MediaFileServiceTest {
         assertTrue(result.isEmpty());
 
         verify(mediaFileRepository).findAll();
+    }
+
+    @Test
+    void shouldRejectEmptyFile() throws IOException {
+        byte[] content = new byte[0];
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                content
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mediaFileService.upload(file)
+        );
+
+        verify(storageService, never()).store(file);
+    }
+
+    @Test
+    void shouldRejectFileExceedingMaxSize() throws IOException {
+        byte[] content = new byte[501];
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                content
+        );
+
+        when(storageProperties.getMaxFileSize())
+                .thenReturn(500L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mediaFileService.upload(file)
+        );
+
+        verify(storageService, never()).store(file);
+    }
+
+    @Test
+    void shouldRejectUnsupportedFileType() throws IOException {
+        byte[] content = "test PDF content".getBytes();
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "document.pdf",
+                "application/pdf",
+                content
+        );
+
+        when(storageProperties.getMaxFileSize())
+                .thenReturn(500L);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mediaFileService.upload(file)
+        );
+
+        verify(storageService, never()).store(file);
+    }
+
+    @Test
+    void shouldDeleteStoredFileWhenDatabaseSaveFails() throws IOException {
+        when(storageProperties.getMaxFileSize())
+                .thenReturn(500L * 1024 * 1024);
+
+        byte[] content = "test video content".getBytes();
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                content
+        );
+
+        when(storageService.store(file))
+                .thenReturn("generated-uuid");
+
+        when(mediaFileRepository.save(any(MediaFile.class)))
+                .thenThrow(new RuntimeException("Database error"));
+
+        assertThrows(
+                RuntimeException.class,
+                () -> mediaFileService.upload(file)
+        );
+
+        verify(storageService).delete("generated-uuid");
+    }
+
+    @Test
+    void shouldPreserveDatabaseExceptionWhenFileCleanupFails() throws IOException {
+        when(storageProperties.getMaxFileSize())
+                .thenReturn(500L * 1024 * 1024);
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "video.mp4",
+                "video/mp4",
+                "test video content".getBytes()
+        );
+
+        when(storageService.store(file))
+                .thenReturn("generated-uuid");
+        RuntimeException databaseException =
+                new RuntimeException("Database error");
+        when(mediaFileRepository.save(any(MediaFile.class)))
+                .thenThrow(databaseException);
+        IOException cleanupException =
+                new IOException("Could not delete stored file");
+
+        doThrow(cleanupException)
+                .when(storageService).delete("generated-uuid");
+        RuntimeException thrownException = assertThrows(
+                RuntimeException.class,
+                () -> mediaFileService.upload(file)
+        );
+
+        assertEquals(databaseException, thrownException);
+        assertEquals(
+                1,
+                thrownException.getSuppressed().length
+        );
+        assertEquals(
+                cleanupException,
+                thrownException.getSuppressed()[0]
+        );
+        verify(storageService).delete("generated-uuid");
     }
 }

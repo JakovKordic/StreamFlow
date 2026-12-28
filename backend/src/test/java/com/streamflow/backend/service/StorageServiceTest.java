@@ -36,4 +36,47 @@ class StorageServiceTest {
         assertTrue(Files.exists(storedFile));
         assertArrayEquals(content, Files.readAllBytes(storedFile));
     }
+
+    @Test
+    void shouldLoadExistingFile() throws IOException {
+        StorageProperties properties = new StorageProperties();
+        properties.setUploadDir(tempDir.toString());
+        StorageService storageService = new StorageService(properties);
+        storageService.init();
+
+        String filename = "video.mp4";
+        Path expectedPath = tempDir.resolve(filename);
+        Files.writeString(expectedPath, "test video content");
+
+        Path actualPath = storageService.load(filename);
+
+        assertEquals(expectedPath, actualPath);
+        assertTrue(Files.isRegularFile(actualPath));
+    }
+
+    @Test
+    void shouldThrowExceptionWhenFileDoesNotExist() throws IOException {
+        StorageProperties properties = new StorageProperties();
+        properties.setUploadDir(tempDir.toString());
+        StorageService storageService = new StorageService(properties);
+        storageService.init();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> storageService.load("nonexistent.mp4")
+        );
+    }
+
+    @Test
+    void shouldThrowExceptionWhenFilenameEscapesRootDirectory() throws IOException {
+        StorageProperties properties = new StorageProperties();
+        properties.setUploadDir(tempDir.toString());
+        StorageService storageService = new StorageService(properties);
+        storageService.init();
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> storageService.load("../outside.mp4")
+        );
+    }
 }

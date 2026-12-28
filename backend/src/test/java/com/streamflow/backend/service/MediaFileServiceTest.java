@@ -8,6 +8,7 @@ import com.streamflow.backend.config.StorageProperties;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -310,5 +311,68 @@ public class MediaFileServiceTest {
                 thrownException.getSuppressed()[0]
         );
         verify(storageService).delete("generated-uuid");
+    }
+
+    @Test
+    void shouldReturnFilePathWhenMediaFileExists() {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        Path expectedPath = Path.of("/uploads/generated-uuid");
+
+        when(mediaFileRepository.findById(1L))
+                .thenReturn(Optional.of(mediaFile));
+
+        when(storageService.load("generated-uuid"))
+                .thenReturn(expectedPath);
+
+        Path result = mediaFileService.getFilePath(1L);
+
+        assertEquals(expectedPath, result);
+
+        verify(mediaFileRepository).findById(1L);
+        verify(storageService).load("generated-uuid");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenGettingPathForNonexistentMediaFile() {
+        when(mediaFileRepository.findById(999L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                MediaFileNotFoundException.class,
+                () -> mediaFileService.getFilePath(999L)
+        );
+
+        verify(mediaFileRepository).findById(999L);
+        verify(storageService, never()).load(anyString());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenStoredFileDoesNotExist() {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileRepository.findById(1L))
+                .thenReturn(Optional.of(mediaFile));
+
+        when(storageService.load("generated-uuid"))
+                .thenThrow(new IllegalArgumentException("Stored file not found."));
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> mediaFileService.getFilePath(1L)
+        );
+
+        verify(mediaFileRepository).findById(1L);
+        verify(storageService).load("generated-uuid");
     }
 }

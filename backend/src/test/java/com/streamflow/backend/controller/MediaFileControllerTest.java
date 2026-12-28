@@ -5,9 +5,11 @@ import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.service.MediaFileService;
 import org.junit.jupiter.api.Test;
+
 import static org.mockito.Mockito.doThrow;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
@@ -15,7 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.util.List;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -28,7 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 @WebMvcTest(MediaFileController.class)
@@ -212,6 +212,39 @@ class MediaFileControllerTest {
                         "Content-Disposition",
                         "inline; filename=\"video.mp4\""
                 ));
+    }
+
+    @Test
+    void shouldReturnPartialMediaFileContent() throws Exception {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                18L,
+                "generated-uuid"
+        );
+
+        Path filePath = tempDir.resolve("generated-uuid");
+        Files.writeString(filePath, "test video content");
+
+        when(mediaFileService.getMediaFile(1L))
+                .thenReturn(mediaFile);
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(filePath);
+
+        mockMvc.perform(get("/api/v1/media/1/content")
+                        .header(HttpHeaders.RANGE, "bytes=0-4"))
+                .andExpect(status().isPartialContent())
+                .andExpect(content().contentType("video/mp4"))
+                .andExpect(header().string(
+                        HttpHeaders.CONTENT_RANGE,
+                        "bytes 0-4/18"
+                ))
+                .andExpect(header().string(
+                        HttpHeaders.ACCEPT_RANGES,
+                        "bytes"
+                ))
+                .andExpect(content().bytes("test ".getBytes()));
     }
 
     @Test

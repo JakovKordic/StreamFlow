@@ -1,9 +1,8 @@
 package com.streamflow.backend.controller;
 
+import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
-import com.streamflow.backend.media.MediaFile;
-import com.streamflow.backend.media.MediaStatus;
 import com.streamflow.backend.service.MediaFileService;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.doThrow;
@@ -13,9 +12,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.util.List;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,6 +37,8 @@ class MediaFileControllerTest {
     private MockMvc mockMvc;
     @MockitoBean
     private MediaFileService mediaFileService;
+    @TempDir
+    Path tempDir;
 
     @Test
     void shouldReturnAcceptedWhenProcessingStarts() throws Exception {
@@ -43,7 +50,7 @@ class MediaFileControllerTest {
 
     @Test
     void shouldReturnNotFoundWhenMediaFileDoesNotExist() throws Exception {
-        org.mockito.Mockito.doThrow(
+        doThrow(
                 new MediaFileNotFoundException("Media file not found with id: 999")
         ).when(mediaFileService).startProcessing(999L);
 
@@ -177,5 +184,67 @@ class MediaFileControllerTest {
         mockMvc.perform(get("/api/v1/media"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void shouldReturnMediaFileContent() throws Exception {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                19L,
+                "generated-uuid"
+        );
+
+        Path filePath = tempDir.resolve("generated-uuid");
+        Files.writeString(filePath, "test video content");
+
+        when(mediaFileService.getMediaFile(1L))
+                .thenReturn(mediaFile);
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(filePath);
+
+        mockMvc.perform(get("/api/v1/media/1/content"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("video/mp4"))
+                .andExpect(content().string("test video content"))
+                .andExpect(header().string(
+                        "Content-Disposition",
+                        "inline; filename=\"video.mp4\""
+                ));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRetrievingContentOfNonexistentMediaFile() throws Exception {
+        when(mediaFileService.getMediaFile(999L))
+                .thenThrow(new MediaFileNotFoundException(
+                        "Media file not found with id: 999"
+                ));
+
+        mockMvc.perform(get("/api/v1/media/999/content"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Media file not found with id: 999"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenStoredFileDoesNotExist() throws Exception {
+        MediaFile mediaFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileService.getMediaFile(1L))
+                .thenReturn(mediaFile);
+
+        when(mediaFileService.getFilePath(1L))
+                .thenThrow(new StoredFileNotFoundException("Stored file not found."));
+
+        mockMvc.perform(get("/api/v1/media/1/content"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Stored file not found."));
     }
 }

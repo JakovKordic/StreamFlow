@@ -5,7 +5,11 @@ import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.service.MediaFileService;
 import java.io.IOException;
 import java.util.List;
+import java.nio.file.Path;
 
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,5 +72,21 @@ public class MediaFileController {
                 .toList();
 
         return ResponseEntity.ok(responses);
+    }
+
+    @GetMapping("/{id}/content")
+    public ResponseEntity<Resource> getMediaFileContent(@PathVariable Long id) {
+        MediaFile mediaFile = mediaFileService.getMediaFile(id);
+        Path filePath = mediaFileService.getFilePath(id);
+
+        Resource resource = new FileSystemResource(filePath);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(mediaFile.getContentType()))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + mediaFile.getFilename() + "\""
+                )
+                .body(resource);
     }
 }

@@ -5,6 +5,7 @@ import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.config.StorageProperties;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -90,5 +91,14 @@ public class MediaFileService {
 
     public List<MediaFile> getAllMediaFiles() {
         return mediaFileRepository.findAll();
+    }
+
+    public Path getFilePath(Long mediaFileId) {
+        MediaFile mediaFile = mediaFileRepository.findById(mediaFileId)
+                .orElseThrow(() -> new MediaFileNotFoundException(
+                        "Media file not found with id: " + mediaFileId
+                ));
+
+        return storageService.load(mediaFile.getStoragePath());
     }
 }

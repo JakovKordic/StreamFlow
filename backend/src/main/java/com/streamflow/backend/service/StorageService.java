@@ -48,4 +48,16 @@ public class StorageService {
 
         Files.deleteIfExists(file);
     }
+
+    public Path load(String filename) {
+        Path file = rootLocation.resolve(filename).normalize();
+        if (!file.startsWith(rootLocation)) {
+            throw new IllegalArgumentException("Invalid storage filename.");
+        }
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalArgumentException("Stored file not found.");
+        }
+
+        return file;
+    }
 }

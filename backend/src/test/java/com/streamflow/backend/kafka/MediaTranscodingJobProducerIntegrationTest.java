@@ -14,11 +14,14 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.support.SendResult;
-
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -26,6 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class MediaTranscodingJobProducerIntegrationTest {
 
     private static final String TOPIC = "media-transcoding-jobs";
+
+    @MockitoSpyBean
+    private MediaTranscodingJobHandler handler;
 
     @Autowired
     private MediaTranscodingJobProducer producer;
@@ -93,5 +99,24 @@ class MediaTranscodingJobProducerIntegrationTest {
             assertEquals(42L, json.get("mediaFileId").asLong());
             assertEquals("uploads/abc123", json.get("storagePath").asString());
         }
+    }
+
+    @Test
+    void shouldSendJobThroughKafkaToConsumer() throws Exception {
+        MediaTranscodingJob job = new MediaTranscodingJob(
+                100L,
+                "uploads/integration-test-video"
+        );
+
+        producer.sendJob(job).get();
+
+        verify(handler, timeout(10_000)).handle(
+                argThat(receivedJob ->
+                        receivedJob.mediaFileId().equals(100L)
+                                && receivedJob.storagePath().equals(
+                                "uploads/integration-test-video"
+                        )
+                )
+        );
     }
 }

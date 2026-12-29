@@ -2,6 +2,7 @@ package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.exception.StoredFileNotFoundException;
+import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
@@ -25,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 
 @ExtendWith(MockitoExtension.class)
 public class MediaFileServiceTest {
@@ -34,6 +36,8 @@ public class MediaFileServiceTest {
     private StorageProperties storageProperties;
     @Mock
     private StorageService storageService;
+    @Mock
+    private MediaTranscodingJobProducer mediaTranscodingJobProducer;
     @InjectMocks
     private MediaFileService mediaFileService;
     @Test

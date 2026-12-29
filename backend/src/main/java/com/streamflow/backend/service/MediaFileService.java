@@ -1,6 +1,7 @@
 package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.MediaFileNotFoundException;
+import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.config.StorageProperties;
@@ -11,6 +12,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 
 @Service
 public class MediaFileService {
@@ -24,14 +26,16 @@ public class MediaFileService {
     private final StorageProperties storageProperties;
     private final MediaFileRepository mediaFileRepository;
     private final StorageService storageService;
+    private final MediaTranscodingJobProducer mediaTranscodingJobProducer;
 
     public MediaFileService(
             StorageProperties storageProperties,
             MediaFileRepository mediaFileRepository,
-            StorageService storageService) {
+            StorageService storageService, MediaTranscodingJobProducer mediaTranscodingJobProducer) {
         this.storageProperties = storageProperties;
         this.mediaFileRepository = mediaFileRepository;
         this.storageService = storageService;
+        this.mediaTranscodingJobProducer = mediaTranscodingJobProducer;
     }
 
     @Transactional
@@ -40,7 +44,15 @@ public class MediaFileService {
                 .orElseThrow(() -> new MediaFileNotFoundException(
                         "Media file not found with id: " + mediaFileId
                 ));
+
         mediaFile.markAsProcessing();
+
+        MediaTranscodingJob job = new MediaTranscodingJob(
+                mediaFile.getId(),
+                mediaFile.getStoragePath()
+        );
+
+        mediaTranscodingJobProducer.sendJob(job);
     }
 
     public MediaFile upload(MultipartFile file) throws IOException {

@@ -3,6 +3,7 @@ package com.streamflow.backend.service;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
+import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
@@ -27,6 +28,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class MediaFileServiceTest {
@@ -48,15 +52,31 @@ public class MediaFileServiceTest {
                 1024L,
                 "/uploads/video.mp4"
         );
+        ReflectionTestUtils.setField(mediaFile, "id", 1L);
 
         when(mediaFileRepository.findById(1L))
                 .thenReturn(Optional.of(mediaFile));
 
-        mediaFileService.startProcessing(1L);
+        TransactionSynchronizationManager.initSynchronization();
 
-        assertEquals(MediaStatus.PROCESSING, mediaFile.getMediaStatus());
+        try {
+            mediaFileService.startProcessing(1L);
 
-        verify(mediaFileRepository).findById(1L);
+            assertEquals(MediaStatus.PROCESSING, mediaFile.getMediaStatus());
+            verify(mediaFileRepository).findById(1L);
+            verify(mediaTranscodingJobProducer, never()).sendJob(any());
+
+            for (TransactionSynchronization synchronization :
+                    TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+
+            verify(mediaTranscodingJobProducer).sendJob(
+                    new MediaTranscodingJob(1L, "/uploads/video.mp4")
+            );
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
     @Test
     void shouldThrowExceptionWhenMediaFileDoesNotExist() {

@@ -44,4 +44,36 @@ public class FfmpegService {
             );
         }
     }
+
+    public void generateThumbnail(Path inputFile, Path outputFile)
+            throws IOException, InterruptedException {
+        List<String> command = List.of(
+                "ffmpeg",
+                "-y",
+                "-ss", "00:00:01",
+                "-i", inputFile.toString(),
+                "-frames:v", "1",
+                "-q:v", "2",
+                outputFile.toString()
+        );
+
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.redirectErrorStream(true);
+
+        Process process = processBuilder.start();
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        try (var inputStream = process.getInputStream()) {
+            inputStream.transferTo(output);
+        }
+
+        int exitCode = process.waitFor();
+
+        if (exitCode != 0) {
+            throw new IOException(
+                    "FFmpeg thumbnail generation failed: " + output
+            );
+        }
+    }
 }

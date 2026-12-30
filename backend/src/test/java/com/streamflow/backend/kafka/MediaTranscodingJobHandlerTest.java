@@ -28,6 +28,10 @@ public class MediaTranscodingJobHandlerTest {
         );
 
         Path inputFile = Path.of("/tmp/original.mp4");
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(inputFile);
+
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
 
         when(ffprobeService.probeMetadata(outputFile))
@@ -58,6 +62,10 @@ public class MediaTranscodingJobHandlerTest {
         );
 
         Path inputFile = Path.of("/tmp/original.mp4");
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(inputFile);
+
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
 
         MediaTranscodingJob job = new MediaTranscodingJob(
@@ -88,6 +96,10 @@ public class MediaTranscodingJobHandlerTest {
         );
 
         Path inputFile = Path.of("/tmp/original.mp4");
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(inputFile);
+
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
 
         MediaTranscodingJob job = new MediaTranscodingJob(
@@ -118,6 +130,10 @@ public class MediaTranscodingJobHandlerTest {
         );
 
         Path inputFile = Path.of("/tmp/original.mp4");
+
+        when(mediaFileService.getFilePath(1L))
+                .thenReturn(inputFile);
+
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
 
         MediaTranscodingJob job = new MediaTranscodingJob(

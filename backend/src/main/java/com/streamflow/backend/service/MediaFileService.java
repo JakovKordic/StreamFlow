@@ -126,7 +126,7 @@ public class MediaFileService {
                 outputFile.getFileName().toString(),
                 "video/mp4",
                 Files.size(outputFile),
-                outputFile.toString()
+                outputFile.getFileName().toString()
         );
 
         mediaFile.markAsCompleted();

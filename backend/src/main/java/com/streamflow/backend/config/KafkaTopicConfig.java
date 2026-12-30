@@ -12,6 +12,7 @@ import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import com.streamflow.backend.exception.InvalidMediaFileException;
 
 @Configuration
 public class KafkaTopicConfig {
@@ -45,6 +46,11 @@ public class KafkaTopicConfig {
 
         FixedBackOff backOff = new FixedBackOff(2000L, 2L);
 
-        return new DefaultErrorHandler(recoverer, backOff);
+        DefaultErrorHandler errorHandler =
+                new DefaultErrorHandler(recoverer, backOff);
+
+        errorHandler.addNotRetryableExceptions(InvalidMediaFileException.class);
+
+        return errorHandler;
     }
 }

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 import java.nio.file.Files;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class MediaFileService {
@@ -53,7 +55,14 @@ public class MediaFileService {
                 mediaFile.getStoragePath()
         );
 
-        mediaTranscodingJobProducer.sendJob(job);
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        mediaTranscodingJobProducer.sendJob(job);
+                    }
+                }
+        );
     }
 
     public MediaFile upload(MultipartFile file) throws IOException {

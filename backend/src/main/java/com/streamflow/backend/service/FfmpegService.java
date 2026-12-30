@@ -1,0 +1,47 @@
+package com.streamflow.backend.service;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class FfmpegService {
+
+    public void transcode(Path inputFile, Path outputFile)
+            throws IOException, InterruptedException {
+
+        List<String> command = List.of(
+                "ffmpeg",
+                "-y",
+                "-i", inputFile.toString(),
+                "-c:v", "libx264",
+                "-preset", "medium",
+                "-crf", "23",
+                "-c:a", "aac",
+                "-b:a", "128k",
+                outputFile.toString()
+        );
+
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.redirectErrorStream(true);
+
+        Process process = processBuilder.start();
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        try (var inputStream = process.getInputStream()) {
+            inputStream.transferTo(output);
+        }
+
+        int exitCode = process.waitFor();
+
+        if (exitCode != 0) {
+            throw new IOException(
+                    "FFmpeg transcoding failed: " + output
+            );
+        }
+    }
+}

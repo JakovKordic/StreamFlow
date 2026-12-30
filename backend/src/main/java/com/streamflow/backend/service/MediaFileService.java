@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
+import java.nio.file.Files;
 
 @Service
 public class MediaFileService {
@@ -115,13 +116,19 @@ public class MediaFileService {
     }
 
     @Transactional
-    public void completeProcessing(Long id, Path outputFile) {
+    public void completeProcessing(Long id, Path outputFile) throws IOException {
         MediaFile mediaFile = mediaFileRepository.findById(id)
                 .orElseThrow(() -> new MediaFileNotFoundException(
                         "Media file not found with id: " + id
                 ));
 
-        mediaFile.updateStoragePath(outputFile.toString());
+        mediaFile.updateAfterTranscoding(
+                outputFile.getFileName().toString(),
+                "video/mp4",
+                Files.size(outputFile),
+                outputFile.toString()
+        );
+
         mediaFile.markAsCompleted();
     }
 

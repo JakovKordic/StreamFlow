@@ -61,7 +61,15 @@ public class MediaFile {
             throw new IllegalStateException("Media file must be PROCESSING before it fails.");
         }
     }
-    public void updateStoragePath(String storagePath) {
+    public void updateAfterTranscoding(
+            String filename,
+            String contentType,
+            Long fileSize,
+            String storagePath
+    ) {
+        this.filename = filename;
+        this.contentType = contentType;
+        this.fileSize = fileSize;
         this.storagePath = storagePath;
     }
 

@@ -24,6 +24,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.ArgumentMatchers.any;
 
 @SpringBootTest
 class MediaTranscodingJobProducerIntegrationTest {
@@ -41,7 +43,6 @@ class MediaTranscodingJobProducerIntegrationTest {
 
     @Test
     void shouldSendTranscodingJobToKafka() throws Exception {
-        // Arrange
         MediaTranscodingJob job = new MediaTranscodingJob(
                 42L,
                 "uploads/abc123"
@@ -63,18 +64,15 @@ class MediaTranscodingJobProducerIntegrationTest {
 
             consumer.subscribe(java.util.List.of(TOPIC));
 
-            // Wait until the consumer is assigned a partition.
             consumer.poll(Duration.ofSeconds(1));
 
-            // Act
+            doNothing().when(handler).handle(any(MediaTranscodingJob.class));
+
             CompletableFuture<SendResult<String, MediaTranscodingJob>> sendResult =
                     producer.sendJob(job);
 
-            // Wait for Kafka to acknowledge the message.
-            // This requires sendJob() to return the Kafka send future.
             sendResult.get();
 
-            // Assert
             ConsumerRecord<String, String> receivedRecord = null;
             long deadline = System.currentTimeMillis() + 10_000;
 
@@ -103,19 +101,21 @@ class MediaTranscodingJobProducerIntegrationTest {
 
     @Test
     void shouldSendJobThroughKafkaToConsumer() throws Exception {
+        String storagePath = "uploads/integration-test-video-" + UUID.randomUUID();
+
         MediaTranscodingJob job = new MediaTranscodingJob(
-                100L,
-                "uploads/integration-test-video"
+                987654321L,
+                storagePath
         );
+
+        doNothing().when(handler).handle(any(MediaTranscodingJob.class));
 
         producer.sendJob(job).get();
 
         verify(handler, timeout(10_000)).handle(
                 argThat(receivedJob ->
-                        receivedJob.mediaFileId().equals(100L)
-                                && receivedJob.storagePath().equals(
-                                "uploads/integration-test-video"
-                        )
+                        receivedJob.mediaFileId().equals(987654321L)
+                                && receivedJob.storagePath().equals(storagePath)
                 )
         );
     }

@@ -113,4 +113,25 @@ public class MediaFileService {
 
         return storageService.load(mediaFile.getStoragePath());
     }
+
+    @Transactional
+    public void completeProcessing(Long id, Path outputFile) {
+        MediaFile mediaFile = mediaFileRepository.findById(id)
+                .orElseThrow(() -> new MediaFileNotFoundException(
+                        "Media file not found with id: " + id
+                ));
+
+        mediaFile.updateStoragePath(outputFile.toString());
+        mediaFile.markAsCompleted();
+    }
+
+    @Transactional
+    public void failProcessing(Long id) {
+        MediaFile mediaFile = mediaFileRepository.findById(id)
+                .orElseThrow(() -> new MediaFileNotFoundException(
+                        "Media file not found with id: " + id
+                ));
+
+        mediaFile.markAsFailed();
+    }
 }

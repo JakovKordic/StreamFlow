@@ -61,7 +61,9 @@ public class MediaFile {
             throw new IllegalStateException("Media file must be PROCESSING before it fails.");
         }
     }
-
+    public void updateStoragePath(String storagePath) {
+        this.storagePath = storagePath;
+    }
 
     public Long getId() { return id; }
     public String getFilename() { return filename; }

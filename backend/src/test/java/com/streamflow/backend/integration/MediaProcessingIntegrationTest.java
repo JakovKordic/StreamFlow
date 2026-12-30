@@ -1,0 +1,140 @@
+package com.streamflow.backend.integration;
+
+import com.streamflow.backend.service.FfprobeService;
+import com.streamflow.backend.media.MediaMetadata;
+import com.streamflow.backend.media.MediaFile;
+import com.streamflow.backend.media.MediaStatus;
+import com.streamflow.backend.repository.MediaFileRepository;
+import com.streamflow.backend.service.StorageService;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.boot.test.context.SpringBootTest;
+import com.streamflow.backend.service.MediaFileService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.core.io.ClassPathResource;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.InputStream;
+
+@SpringBootTest(properties = {
+        "streamflow.storage.upload-dir=target/integration-test-storage",
+        "streamflow.storage.max-file-size=524288000"
+})
+class MediaProcessingIntegrationTest {
+    @Autowired
+    private MediaFileService mediaFileService;
+    @Autowired
+    private FfprobeService ffprobeService;
+    @Autowired
+    private MediaFileRepository mediaFileRepository;
+    @Autowired
+    private StorageService storageService;
+
+    private Long uploadedMediaFileId;
+    private String originalStorageFilename;
+
+    @Test
+    void shouldUploadAndProcessMediaFileEndToEnd() throws Exception {
+        ClassPathResource videoResource =
+                new ClassPathResource("media/test-video.mp4");
+
+        MockMultipartFile file;
+
+        try (InputStream inputStream = videoResource.getInputStream()) {
+            file = new MockMultipartFile(
+                    "file",
+                    "test-video.mp4",
+                    "video/mp4",
+                    inputStream
+            );
+        }
+
+        MediaFile uploadedFile = mediaFileService.upload(file);
+        uploadedMediaFileId = uploadedFile.getId();
+        originalStorageFilename = uploadedFile.getStoragePath();
+        MediaFile persistedFile =
+                mediaFileService.getMediaFile(uploadedFile.getId());
+
+        assertNotNull(persistedFile);
+        assertEquals(MediaStatus.UPLOADED, persistedFile.getMediaStatus());
+
+        Path storedFile = mediaFileService.getFilePath(uploadedFile.getId());
+
+        assertTrue(Files.isRegularFile(storedFile));
+        assertEquals(file.getSize(), Files.size(storedFile));
+
+        mediaFileService.startProcessing(uploadedFile.getId());
+
+        MediaFile completedFile =
+                waitForProcessingToComplete(uploadedFile.getId());
+
+        assertEquals(MediaStatus.COMPLETED, completedFile.getMediaStatus());
+
+        Path transcodedFile =
+                mediaFileService.getFilePath(completedFile.getId());
+
+        assertTrue(Files.isRegularFile(transcodedFile));
+        assertTrue(Files.size(transcodedFile) > 0);
+
+        MediaMetadata metadata = ffprobeService.probeMetadata(transcodedFile);
+
+        assertEquals("h264", metadata.codecName());
+        assertEquals(1280, metadata.width());
+        assertEquals(720, metadata.height());
+        assertEquals(5.0, metadata.duration(), 0.1);
+
+        MediaFile processingFile =
+                mediaFileService.getMediaFile(uploadedFile.getId());
+    }
+
+    private MediaFile waitForProcessingToComplete(Long mediaFileId)
+            throws InterruptedException {
+
+        long timeout = System.currentTimeMillis() + 30_000;
+
+        while (System.currentTimeMillis() < timeout) {
+            MediaFile mediaFile = mediaFileService.getMediaFile(mediaFileId);
+
+            if (mediaFile.getMediaStatus() == MediaStatus.COMPLETED) {
+                return mediaFile;
+            }
+
+            if (mediaFile.getMediaStatus() == MediaStatus.FAILED) {
+                throw new AssertionError("Media processing failed.");
+            }
+
+            Thread.sleep(100);
+        }
+
+        throw new AssertionError("Media processing timed out after 30 seconds.");
+    }
+
+    @AfterEach
+    void cleanup() throws IOException {
+        if (uploadedMediaFileId == null) {
+            return;
+        }
+
+        MediaFile mediaFile = mediaFileRepository
+                .findById(uploadedMediaFileId)
+                .orElse(null);
+
+        if (mediaFile != null) {
+            storageService.delete(mediaFile.getStoragePath());
+            mediaFileRepository.deleteById(uploadedMediaFileId);
+        }
+
+        storageService.delete(originalStorageFilename);
+
+        String transcodedFilename = originalStorageFilename + "-transcoded.mp4";
+        storageService.delete(transcodedFilename);
+    }
+}

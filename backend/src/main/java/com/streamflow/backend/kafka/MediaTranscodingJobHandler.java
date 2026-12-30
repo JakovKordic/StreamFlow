@@ -45,9 +45,13 @@ public class MediaTranscodingJobHandler {
                 baseName + "-transcoded.mp4"
         );
 
+        Path thumbnailFile = inputFile.resolveSibling(
+                baseName + "-thumbnail.jpg"
+        );
         MediaMetadata metadata;
         try {
             ffmpegService.transcode(inputFile, outputFile);
+            ffmpegService.generateThumbnail(outputFile, thumbnailFile);
             metadata = ffprobeService.probeMetadata(outputFile);
             mediaFileService.completeProcessing(job.mediaFileId(), outputFile);
 

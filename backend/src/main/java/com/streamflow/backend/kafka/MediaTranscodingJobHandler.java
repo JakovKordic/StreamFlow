@@ -33,7 +33,7 @@ public class MediaTranscodingJobHandler {
     }
 
     public void handle(MediaTranscodingJob job) throws IOException, InterruptedException {
-        Path inputFile = Path.of(job.storagePath());
+        Path inputFile = mediaFileService.getFilePath(job.mediaFileId());
 
         String fileName = inputFile.getFileName().toString();
         int extensionIndex = fileName.lastIndexOf('.');

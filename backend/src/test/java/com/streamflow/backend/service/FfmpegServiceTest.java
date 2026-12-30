@@ -1,5 +1,7 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.media.MediaMetadata;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -15,6 +17,7 @@ class FfmpegServiceTest {
     Path tempDir;
 
     private final FfmpegService ffmpegService = new FfmpegService();
+    private final FfprobeService ffprobeService = new FfprobeService();
 
     @Test
     void shouldTranscodeVideoSuccessfully() throws Exception {
@@ -35,5 +38,30 @@ class FfmpegServiceTest {
 
         assertTrue(Files.exists(outputFile));
         assertTrue(Files.size(outputFile) > 0);
+    }
+
+    @Test
+    void shouldProduceValidVideoAfterTranscoding() throws Exception {
+        URL resource = getClass()
+                .getClassLoader()
+                .getResource("media/test-video.mp4");
+
+        if (resource == null) {
+            throw new IllegalStateException(
+                    "Test video not found: media/test-video.mp4"
+            );
+        }
+
+        Path inputFile = Path.of(resource.toURI());
+        Path outputFile = tempDir.resolve("transcoded-video.mp4");
+
+        ffmpegService.transcode(inputFile, outputFile);
+
+        MediaMetadata metadata = ffprobeService.probeMetadata(outputFile);
+
+        assertEquals("h264", metadata.codecName());
+        assertEquals(1280, metadata.width());
+        assertEquals(720, metadata.height());
+        assertEquals(5.0, metadata.duration(),0.1);
     }
 }

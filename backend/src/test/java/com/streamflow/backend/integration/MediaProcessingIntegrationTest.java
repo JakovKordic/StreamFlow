@@ -74,7 +74,7 @@ class MediaProcessingIntegrationTest {
         mediaFileService.startProcessing(uploadedFile.getId());
 
         MediaFile completedFile =
-                waitForProcessingToComplete(uploadedFile.getId());
+                waitForStatus(uploadedFile.getId(), MediaStatus.COMPLETED);
 
         assertEquals(MediaStatus.COMPLETED, completedFile.getMediaStatus());
 
@@ -95,26 +95,33 @@ class MediaProcessingIntegrationTest {
                 mediaFileService.getMediaFile(uploadedFile.getId());
     }
 
-    private MediaFile waitForProcessingToComplete(Long mediaFileId)
+    private MediaFile waitForStatus(Long mediaFileId, MediaStatus expectedStatus)
             throws InterruptedException {
 
         long timeout = System.currentTimeMillis() + 30_000;
 
         while (System.currentTimeMillis() < timeout) {
             MediaFile mediaFile = mediaFileService.getMediaFile(mediaFileId);
+            MediaStatus currentStatus = mediaFile.getMediaStatus();
 
-            if (mediaFile.getMediaStatus() == MediaStatus.COMPLETED) {
+            if (currentStatus == expectedStatus) {
                 return mediaFile;
             }
 
-            if (mediaFile.getMediaStatus() == MediaStatus.FAILED) {
-                throw new AssertionError("Media processing failed.");
+            if (currentStatus == MediaStatus.COMPLETED
+                    || currentStatus == MediaStatus.FAILED) {
+                throw new AssertionError(
+                        "Expected status " + expectedStatus
+                                + " but got " + currentStatus
+                );
             }
 
             Thread.sleep(100);
         }
 
-        throw new AssertionError("Media processing timed out after 30 seconds.");
+        throw new AssertionError(
+                "Timed out waiting for status " + expectedStatus
+        );
     }
 
     @AfterEach
@@ -136,5 +143,27 @@ class MediaProcessingIntegrationTest {
 
         String transcodedFilename = originalStorageFilename + "-transcoded.mp4";
         storageService.delete(transcodedFilename);
+    }
+
+    @Test
+    void shouldMarkMediaAsFailedWhenTranscodingFails() throws Exception {
+        MockMultipartFile invalidFile = new MockMultipartFile(
+                "file",
+                "invalid-video.mp4",
+                "video/mp4",
+                "This is not a valid video file.".getBytes()
+        );
+
+        MediaFile uploadedFile = mediaFileService.upload(invalidFile);
+
+        uploadedMediaFileId = uploadedFile.getId();
+        originalStorageFilename = uploadedFile.getStoragePath();
+
+        mediaFileService.startProcessing(uploadedFile.getId());
+
+        MediaFile failedFile =
+                waitForStatus(uploadedFile.getId(), MediaStatus.FAILED);
+
+        assertEquals(MediaStatus.FAILED, failedFile.getMediaStatus());
     }
 }

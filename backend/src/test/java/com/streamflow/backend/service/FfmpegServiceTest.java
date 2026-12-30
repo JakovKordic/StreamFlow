@@ -64,4 +64,28 @@ class FfmpegServiceTest {
         assertEquals(720, metadata.height());
         assertEquals(5.0, metadata.duration(),0.1);
     }
+
+    @Test
+    void shouldGenerateThumbnailSuccessfully() throws Exception {
+        URL resource = getClass()
+                .getClassLoader()
+                .getResource("media/test-video.mp4");
+
+        if (resource == null) {
+            throw new IllegalStateException(
+                    "Test video not found: media/test-video.mp4"
+            );
+        }
+
+        Path inputFile = Path.of(resource.toURI());
+        Path outputFile = tempDir.resolve("thumbnail.jpg");
+
+        ffmpegService.generateThumbnail(inputFile, outputFile);
+
+        assertTrue(Files.exists(outputFile));
+        assertTrue(Files.size(outputFile) > 0);
+
+        String contentType = Files.probeContentType(outputFile);
+        assertEquals("image/jpeg", contentType);
+    }
 }

@@ -6,6 +6,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.net.URL;
 import java.nio.file.Path;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class FfprobeServiceTest {
@@ -14,6 +17,7 @@ class FfprobeServiceTest {
     Path tempDir;
 
     private final FfprobeService ffprobeService = new FfprobeService();
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
     void shouldReadVideoMetadataSuccessfully() throws Exception {
@@ -25,6 +29,20 @@ class FfprobeServiceTest {
         Path inputFile = Path.of(resource.toURI());
 
         String json = ffprobeService.probe(inputFile);
+        JsonNode root = objectMapper.readTree(json);
+        JsonNode streams = root.get("streams");
+        JsonNode firstStream = streams.get(0);
+        String codecName = firstStream.get("codec_name").asString();
+        int width = firstStream.get("width").asInt();
+        int height = firstStream.get("height").asInt();
+
+        assertEquals("h264", codecName);
+        assertEquals(1280, width);
+        assertEquals(720, height);
+
+        JsonNode format = root.get("format");
+        double duration = format.get("duration").asDouble();
+        assertEquals(5.0, duration, 0.1);
 
         assertTrue(json.contains("streams"));
         assertTrue(json.contains("format"));

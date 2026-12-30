@@ -13,6 +13,8 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import com.streamflow.backend.exception.InvalidMediaFileException;
+import com.streamflow.backend.service.MediaFileService;
+import java.time.Duration;
 
 @Configuration
 public class KafkaTopicConfig {
@@ -35,7 +37,8 @@ public class KafkaTopicConfig {
 
     @Bean
     public DefaultErrorHandler kafkaErrorHandler(
-            KafkaTemplate<String, MediaTranscodingJob> kafkaTemplate
+            KafkaTemplate<String, MediaTranscodingJob> kafkaTemplate,
+            MediaFileService mediaFileService
     ) {
         DeadLetterPublishingRecoverer recoverer =
                 new DeadLetterPublishingRecoverer(
@@ -44,12 +47,26 @@ public class KafkaTopicConfig {
                                 new TopicPartition("media-processing-dlq", 0)
                 );
 
+        recoverer.setFailIfSendResultIsError(true);
+        recoverer.setWaitForSendResultTimeout(Duration.ofSeconds(10));
+
         FixedBackOff backOff = new FixedBackOff(2000L, 2L);
 
-        DefaultErrorHandler errorHandler =
-                new DefaultErrorHandler(recoverer, backOff);
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(
+                (record, exception) -> {
+                    recoverer.accept(record, exception);
 
-        errorHandler.addNotRetryableExceptions(InvalidMediaFileException.class);
+                    MediaTranscodingJob job =
+                            (MediaTranscodingJob) record.value();
+
+                    mediaFileService.failProcessing(job.mediaFileId());
+                },
+                backOff
+        );
+
+        errorHandler.addNotRetryableExceptions(
+                InvalidMediaFileException.class
+        );
 
         return errorHandler;
     }

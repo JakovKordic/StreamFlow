@@ -59,11 +59,7 @@ public class MediaTranscodingJobHandler {
                     metadata.codecName(),
                     metadata.duration()
             );
-        } catch (IOException e) {
-            mediaFileService.failProcessing(job.mediaFileId());
-            throw e;
         } catch (InterruptedException e) {
-            mediaFileService.failProcessing(job.mediaFileId());
             Thread.currentThread().interrupt();
             throw e;
         }

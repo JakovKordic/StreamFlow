@@ -5,6 +5,7 @@ import com.streamflow.backend.media.MediaMetadata;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Path;
 
@@ -65,5 +66,31 @@ class FfprobeServiceTest {
         assertEquals(1280, metadata.width());
         assertEquals(720, metadata.height());
         assertEquals(5.0, metadata.duration(), 0.1);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenFileHasNoVideoStream() throws Exception {
+        Path audioFile = tempDir.resolve("test-audio.mp3");
+
+        ProcessBuilder audioProcessBuilder = new ProcessBuilder(
+                "ffmpeg",
+                "-y",
+                "-f", "lavfi",
+                "-i", "sine=frequency=1000:duration=1",
+                "-c:a", "libmp3lame",
+                audioFile.toString()
+        );
+
+        Process audioProcess = audioProcessBuilder.start();
+        int exitCode = audioProcess.waitFor();
+
+        if (exitCode != 0) {
+            throw new IOException("Failed to generate test audio file.");
+        }
+
+        assertThrows(
+                IOException.class,
+                () -> ffprobeService.probeMetadata(audioFile)
+        );
     }
 }

@@ -125,7 +125,11 @@ public class MediaFileService {
     }
 
     @Transactional
-    public void completeProcessing(Long id, Path outputFile) throws IOException {
+    public void completeProcessing(
+            Long id,
+            Path outputFile,
+            Path thumbnailFile
+    ) throws IOException {
         MediaFile mediaFile = mediaFileRepository.findById(id)
                 .orElseThrow(() -> new MediaFileNotFoundException(
                         "Media file not found with id: " + id
@@ -135,7 +139,8 @@ public class MediaFileService {
                 outputFile.getFileName().toString(),
                 "video/mp4",
                 Files.size(outputFile),
-                outputFile.getFileName().toString()
+                outputFile.getFileName().toString(),
+                thumbnailFile.getFileName().toString()
         );
 
         mediaFile.markAsCompleted();

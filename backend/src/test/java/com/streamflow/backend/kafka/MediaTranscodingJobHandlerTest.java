@@ -13,6 +13,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
 
 public class MediaTranscodingJobHandlerTest {
     @Test
@@ -78,7 +79,7 @@ public class MediaTranscodingJobHandlerTest {
 
         assertThrows(IOException.class, () -> handler.handle(job));
 
-        verify(mediaFileService).failProcessing(1L);
+        verify(mediaFileService, never()).failProcessing(1L);
         verifyNoInteractions(ffprobeService);
         verify(mediaFileService, never()).completeProcessing(1L, outputFile);
     }
@@ -113,7 +114,7 @@ public class MediaTranscodingJobHandlerTest {
         assertThrows(IOException.class, () -> handler.handle(job));
 
         verify(ffmpegService).transcode(inputFile, outputFile);
-        verify(mediaFileService).failProcessing(1L);
+        verify(mediaFileService, never()).failProcessing(1L);
         verify(mediaFileService, never()).completeProcessing(1L, outputFile);
     }
 
@@ -150,7 +151,7 @@ public class MediaTranscodingJobHandlerTest {
                     () -> handler.handle(job)
             );
 
-            verify(mediaFileService).failProcessing(1L);
+            verify(mediaFileService, never()).failProcessing(1L);
             verifyNoInteractions(ffprobeService);
             verify(mediaFileService, never())
                     .completeProcessing(1L, outputFile);

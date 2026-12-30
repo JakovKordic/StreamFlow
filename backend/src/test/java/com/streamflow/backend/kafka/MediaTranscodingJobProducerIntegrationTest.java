@@ -1,6 +1,7 @@
 
 package com.streamflow.backend.kafka;
 
+import com.streamflow.backend.service.MediaFileService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -38,6 +39,8 @@ class MediaTranscodingJobProducerIntegrationTest {
 
     @MockitoSpyBean
     private MediaTranscodingJobHandler handler;
+    @MockitoSpyBean
+    private MediaFileService mediaFileService;
 
     @Autowired
     private MediaTranscodingJobProducer producer;
@@ -137,6 +140,8 @@ class MediaTranscodingJobProducerIntegrationTest {
                 .when(handler)
                 .handle(any(MediaTranscodingJob.class));
 
+        doNothing().when(mediaFileService).failProcessing(job.mediaFileId());
+
         String groupId = "dlt-test-" + UUID.randomUUID();
 
         Map<String, Object> consumerProperties = Map.of(
@@ -191,6 +196,8 @@ class MediaTranscodingJobProducerIntegrationTest {
                                     && receivedJob.storagePath().equals(job.storagePath())
                     )
             );
+            verify(mediaFileService, timeout(10_000).times(1))
+                    .failProcessing(job.mediaFileId());
         }
     }
 
@@ -202,6 +209,8 @@ class MediaTranscodingJobProducerIntegrationTest {
                 987654323L,
                 storagePath
         );
+
+        doNothing().when(mediaFileService).failProcessing(job.mediaFileId());
 
         doThrow(new InvalidMediaFileException("Invalid video format"))
                 .when(handler)
@@ -261,6 +270,9 @@ class MediaTranscodingJobProducerIntegrationTest {
                                     && receivedJob.storagePath().equals(job.storagePath())
                     )
             );
+
+            verify(mediaFileService, timeout(10_000).times(1))
+                    .failProcessing(job.mediaFileId());
         }
     }
 }

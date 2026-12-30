@@ -1,5 +1,6 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.exception.InvalidMediaFileException;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -57,7 +58,9 @@ public class FfprobeService {
         }
 
         if (videoStream == null) {
-            throw new IOException("No video stream found in file: " + inputFile);
+            throw new InvalidMediaFileException(
+                    "No video stream found in file: " + inputFile
+            );
         }
 
         String codecName = videoStream.get("codec_name").asString();

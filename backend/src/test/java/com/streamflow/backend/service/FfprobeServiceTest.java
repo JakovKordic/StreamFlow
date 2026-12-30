@@ -1,5 +1,6 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.exception.InvalidMediaFileException;
 import com.streamflow.backend.media.MediaMetadata;
 
 import org.junit.jupiter.api.Test;
@@ -89,7 +90,7 @@ class FfprobeServiceTest {
         }
 
         assertThrows(
-                IOException.class,
+                InvalidMediaFileException.class,
                 () -> ffprobeService.probeMetadata(audioFile)
         );
     }

@@ -22,6 +22,8 @@ public class MediaFile {
     private LocalDateTime createdAt;
     @Column(name = "storage_path", nullable = false, length = 1024)
     private String storagePath;
+    @Column(name = "thumbnail_path", nullable = true, length = 1024)
+    private String thumbnailPath;
 
     protected MediaFile() {}
     public MediaFile(String filename, String contentType, Long fileSize, String storagePath) {
@@ -65,12 +67,14 @@ public class MediaFile {
             String filename,
             String contentType,
             Long fileSize,
-            String storagePath
+            String storagePath,
+            String thumbnailPath
     ) {
         this.filename = filename;
         this.contentType = contentType;
         this.fileSize = fileSize;
         this.storagePath = storagePath;
+        this.thumbnailPath = thumbnailPath;
     }
 
     public Long getId() { return id; }
@@ -80,4 +84,5 @@ public class MediaFile {
     public MediaStatus getMediaStatus() { return mediaStatus; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getStoragePath() { return storagePath; }
+    public String getThumbnailPath() { return thumbnailPath; }
 }

@@ -53,7 +53,12 @@ public class MediaTranscodingJobHandler {
             ffmpegService.transcode(inputFile, outputFile);
             ffmpegService.generateThumbnail(outputFile, thumbnailFile);
             metadata = ffprobeService.probeMetadata(outputFile);
-            mediaFileService.completeProcessing(job.mediaFileId(), outputFile);
+
+            mediaFileService.completeProcessing(
+                    job.mediaFileId(),
+                    outputFile,
+                    thumbnailFile
+            );
 
             log.info(
                     "Successfully transcoded media file {}: {}x{}, codec={}, duration={}s",

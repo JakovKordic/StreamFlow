@@ -45,7 +45,7 @@ public class MediaTranscodingJobHandlerTest {
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
         verify(ffprobeService).probeMetadata(outputFile);
-        verify(mediaFileService).completeProcessing(1L, outputFile);
+        verify(mediaFileService).completeProcessing(1L, outputFile, thumbnailFile);
         verify(mediaFileService, never()).failProcessing(1L);
     }
 
@@ -81,7 +81,7 @@ public class MediaTranscodingJobHandlerTest {
         verify(ffmpegService, never())
                 .generateThumbnail(outputFile, thumbnailFile);
         verifyNoInteractions(ffprobeService);
-        verify(mediaFileService, never()).completeProcessing(1L, outputFile);
+        verify(mediaFileService, never()).completeProcessing(1L, outputFile, thumbnailFile);
         verify(mediaFileService, never()).failProcessing(1L);
     }
 
@@ -116,7 +116,7 @@ public class MediaTranscodingJobHandlerTest {
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
         verify(ffprobeService).probeMetadata(outputFile);
-        verify(mediaFileService, never()).completeProcessing(1L, outputFile);
+        verify(mediaFileService, never()).completeProcessing(1L, outputFile, thumbnailFile);
         verify(mediaFileService, never()).failProcessing(1L);
     }
 
@@ -156,7 +156,7 @@ public class MediaTranscodingJobHandlerTest {
             verify(ffmpegService, never())
                     .generateThumbnail(outputFile, thumbnailFile);
             verifyNoInteractions(ffprobeService);
-            verify(mediaFileService, never()).completeProcessing(1L, outputFile);
+            verify(mediaFileService, never()).completeProcessing(1L, outputFile, thumbnailFile);
             verify(mediaFileService, never()).failProcessing(1L);
 
             assertTrue(Thread.currentThread().isInterrupted());

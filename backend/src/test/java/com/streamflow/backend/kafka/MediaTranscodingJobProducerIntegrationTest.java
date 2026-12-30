@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import java.io.IOException;
 
 @SpringBootTest
 class MediaTranscodingJobProducerIntegrationTest {
@@ -118,5 +121,75 @@ class MediaTranscodingJobProducerIntegrationTest {
                                 && receivedJob.storagePath().equals(storagePath)
                 )
         );
+    }
+
+    @Test
+    void shouldSendFailedJobToDeadLetterTopic() throws Exception {
+        String storagePath = "uploads/invalid-video-" + UUID.randomUUID();
+
+        MediaTranscodingJob job = new MediaTranscodingJob(
+                987654322L,
+                storagePath
+        );
+
+        doThrow(new IOException("Simulated processing failure"))
+                .when(handler)
+                .handle(any(MediaTranscodingJob.class));
+
+        String groupId = "dlt-test-" + UUID.randomUUID();
+
+        Map<String, Object> consumerProperties = Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, "localhost:9092",
+                ConsumerConfig.GROUP_ID_CONFIG, groupId,
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
+                ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false,
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class
+        );
+
+        try (Consumer<String, String> consumer =
+                     new KafkaConsumer<>(consumerProperties)) {
+
+            consumer.subscribe(java.util.List.of("media-processing-dlq"));
+
+            consumer.poll(Duration.ofSeconds(1));
+
+            producer.sendJob(job).get();
+
+            ConsumerRecord<String, String> receivedRecord = null;
+            long deadline = System.currentTimeMillis() + 15_000;
+
+            while (receivedRecord == null
+                    && System.currentTimeMillis() < deadline) {
+
+                var records = consumer.poll(Duration.ofMillis(500));
+
+                for (ConsumerRecord<String, String> record : records) {
+                    if (String.valueOf(job.mediaFileId()).equals(record.key())) {
+                        receivedRecord = record;
+                        break;
+                    }
+                }
+            }
+
+            assertNotNull(receivedRecord, "Failed job was not sent to DLT.");
+
+            assertEquals(
+                    String.valueOf(job.mediaFileId()),
+                    receivedRecord.key()
+            );
+
+            JsonNode json = objectMapper.readTree(receivedRecord.value());
+
+            assertEquals(job.mediaFileId(), json.get("mediaFileId").asLong());
+            assertEquals(storagePath, json.get("storagePath").asString());
+
+            verify(handler, timeout(10_000).times(3)).handle(
+                    argThat(receivedJob ->
+                            receivedJob.mediaFileId().equals(job.mediaFileId())
+                                    && receivedJob.storagePath().equals(job.storagePath())
+                    )
+            );
+        }
     }
 }

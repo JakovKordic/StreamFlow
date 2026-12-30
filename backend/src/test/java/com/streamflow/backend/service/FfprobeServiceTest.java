@@ -1,5 +1,7 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.media.MediaMetadata;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -47,5 +49,21 @@ class FfprobeServiceTest {
         assertTrue(json.contains("streams"));
         assertTrue(json.contains("format"));
         assertTrue(json.contains("h264"));
+    }
+
+    @Test
+    void shouldReturnMediaMetadata() throws Exception {
+        URL resource = getClass().getClassLoader().getResource("media/test-video.mp4");
+        if(resource == null) {
+            throw new IllegalStateException("Test video not found: media/test-video.mp4");
+        }
+        Path inputFile = Path.of(resource.toURI());
+
+        MediaMetadata metadata = ffprobeService.probeMetadata(inputFile);
+
+        assertEquals("h264", metadata.codecName());
+        assertEquals(1280, metadata.width());
+        assertEquals(720, metadata.height());
+        assertEquals(5.0, metadata.duration(), 0.1);
     }
 }

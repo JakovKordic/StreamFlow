@@ -57,7 +57,8 @@ public class MediaTranscodingJobHandler {
             mediaFileService.completeProcessing(
                     job.mediaFileId(),
                     outputFile,
-                    thumbnailFile
+                    thumbnailFile,
+                    metadata.mediaType()
             );
 
             log.info(

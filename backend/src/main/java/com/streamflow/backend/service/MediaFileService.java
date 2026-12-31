@@ -3,6 +3,7 @@ package com.streamflow.backend.service;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
+import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.config.StorageProperties;
@@ -141,19 +142,29 @@ public class MediaFileService {
     public void completeProcessing(
             Long id,
             Path outputFile,
-            Path thumbnailFile
+            Path thumbnailFile,
+            MediaType mediaType
     ) throws IOException {
         MediaFile mediaFile = mediaFileRepository.findById(id)
                 .orElseThrow(() -> new MediaFileNotFoundException(
                         "Media file not found with id: " + id
                 ));
 
+        String contentType = switch (mediaType) {
+            case VIDEO -> "video/mp4";
+            case AUDIO -> "audio/mp4";
+        };
+
+        String thumbnailPath = thumbnailFile != null
+                ? thumbnailFile.getFileName().toString()
+                : null;
+
         mediaFile.updateAfterTranscoding(
                 outputFile.getFileName().toString(),
-                "video/mp4",
+                contentType,
                 Files.size(outputFile),
                 outputFile.getFileName().toString(),
-                thumbnailFile.getFileName().toString()
+                thumbnailPath
         );
 
         mediaFile.markAsCompleted();

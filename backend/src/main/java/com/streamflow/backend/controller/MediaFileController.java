@@ -63,8 +63,14 @@ public class MediaFileController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MediaFileResponse>> getAllMediaFiles(){
-        List<MediaFile> mediaFiles = mediaFileService.getAllMediaFiles();
+    public ResponseEntity<List<MediaFileResponse>> getAllMediaFiles(
+            @RequestParam(required = false)
+            com.streamflow.backend.media.MediaType type
+    ) {
+        List<MediaFile> mediaFiles = type == null
+                ? mediaFileService.getAllMediaFiles()
+                : mediaFileService.getMediaFilesByType(type);
+
         List<MediaFileResponse> responses = mediaFiles.stream()
                 .map(this::toResponse)
                 .toList();

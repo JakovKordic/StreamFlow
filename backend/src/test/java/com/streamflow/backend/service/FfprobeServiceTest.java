@@ -2,7 +2,7 @@ package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.InvalidMediaFileException;
 import com.streamflow.backend.media.MediaMetadata;
-
+import com.streamflow.backend.media.MediaType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -63,14 +63,16 @@ class FfprobeServiceTest {
 
         MediaMetadata metadata = ffprobeService.probeMetadata(inputFile);
 
-        assertEquals("h264", metadata.codecName());
+        assertEquals(MediaType.VIDEO, metadata.mediaType());
+        assertEquals("h264", metadata.videoCodec());
+        assertNull(metadata.audioCodec());
         assertEquals(1280, metadata.width());
         assertEquals(720, metadata.height());
         assertEquals(5.0, metadata.duration(), 0.1);
     }
 
     @Test
-    void shouldThrowExceptionWhenFileHasNoVideoStream() throws Exception {
+    void shouldReadAudioMetadataSuccessfully() throws Exception {
         Path audioFile = tempDir.resolve("test-audio.mp3");
 
         ProcessBuilder audioProcessBuilder = new ProcessBuilder(
@@ -89,9 +91,15 @@ class FfprobeServiceTest {
             throw new IOException("Failed to generate test audio file.");
         }
 
-        assertThrows(
-                InvalidMediaFileException.class,
-                () -> ffprobeService.probeMetadata(audioFile)
-        );
+        MediaMetadata metadata = ffprobeService.probeMetadata(audioFile);
+
+        assertEquals(MediaType.AUDIO, metadata.mediaType());
+        assertEquals("mp3", metadata.audioCodec());
+        assertNull(metadata.videoCodec());
+        assertNull(metadata.width());
+        assertNull(metadata.height());
+        assertNotNull(metadata.sampleRate());
+        assertNotNull(metadata.channels());
+        assertEquals(1.0, metadata.duration(), 0.1);
     }
 }

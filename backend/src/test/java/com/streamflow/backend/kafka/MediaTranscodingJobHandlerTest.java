@@ -2,6 +2,7 @@ package com.streamflow.backend.kafka;
 
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
 import com.streamflow.backend.media.MediaMetadata;
+import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.service.FfmpegService;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.service.MediaFileService;
@@ -33,7 +34,16 @@ public class MediaTranscodingJobHandlerTest {
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
         when(ffprobeService.probeMetadata(outputFile))
-                .thenReturn(new MediaMetadata("h264", 1280, 720, 5.0));
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
 
         MediaTranscodingJob job = new MediaTranscodingJob(
                 1L,

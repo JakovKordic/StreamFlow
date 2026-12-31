@@ -91,8 +91,13 @@ class MediaProcessingIntegrationTest {
         assertEquals(720, metadata.height());
         assertEquals(5.0, metadata.duration(), 0.1);
 
-        MediaFile processingFile =
-                mediaFileService.getMediaFile(uploadedFile.getId());
+        assertNotNull(completedFile.getThumbnailPath());
+
+        Path thumbnailFile =
+                storageService.load(completedFile.getThumbnailPath());
+
+        assertTrue(Files.isRegularFile(thumbnailFile));
+        assertTrue(Files.size(thumbnailFile) > 0);
     }
 
     private MediaFile waitForStatus(Long mediaFileId, MediaStatus expectedStatus)
@@ -136,6 +141,11 @@ class MediaProcessingIntegrationTest {
 
         if (mediaFile != null) {
             storageService.delete(mediaFile.getStoragePath());
+
+            if (mediaFile.getThumbnailPath() != null) {
+                storageService.delete(mediaFile.getThumbnailPath());
+            }
+
             mediaFileRepository.deleteById(uploadedMediaFileId);
         }
 

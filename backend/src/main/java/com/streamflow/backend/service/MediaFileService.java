@@ -18,9 +18,14 @@ import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 import java.nio.file.Files;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class MediaFileService {
+    private static final Logger logger =
+            LoggerFactory.getLogger(MediaFileService.class);
+
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
             "video/mp4",
             "video/webm",
@@ -32,15 +37,20 @@ public class MediaFileService {
     private final MediaFileRepository mediaFileRepository;
     private final StorageService storageService;
     private final MediaTranscodingJobProducer mediaTranscodingJobProducer;
+    private final MediaProcessingFailureService failureService;
 
     public MediaFileService(
             StorageProperties storageProperties,
             MediaFileRepository mediaFileRepository,
-            StorageService storageService, MediaTranscodingJobProducer mediaTranscodingJobProducer) {
+            StorageService storageService,
+            MediaTranscodingJobProducer mediaTranscodingJobProducer,
+            MediaProcessingFailureService failureService
+    ) {
         this.storageProperties = storageProperties;
         this.mediaFileRepository = mediaFileRepository;
         this.storageService = storageService;
         this.mediaTranscodingJobProducer = mediaTranscodingJobProducer;
+        this.failureService = failureService;
     }
 
     @Transactional
@@ -61,10 +71,37 @@ public class MediaFileService {
                 new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        mediaTranscodingJobProducer.sendJob(job);
+                        try {
+                            mediaTranscodingJobProducer.sendJob(job)
+                                    .whenComplete((result, exception) -> {
+                                        if (exception != null) {
+                                            handleKafkaSendFailure(job.mediaFileId(), exception);
+                                        }
+                                    });
+                        } catch (Exception exception) {
+                            handleKafkaSendFailure(job.mediaFileId(), exception);
+                        }
                     }
                 }
         );
+    }
+
+    private void handleKafkaSendFailure(Long mediaFileId, Throwable exception) {
+        logger.error(
+                "Failed to send transcoding job to Kafka for media file {}",
+                mediaFileId,
+                exception
+        );
+
+        try {
+            failureService.markAsFailed(mediaFileId);
+        } catch (Exception failureException) {
+            logger.error(
+                    "Failed to update media file {} status to FAILED",
+                    mediaFileId,
+                    failureException
+            );
+        }
     }
 
     public MediaFile upload(MultipartFile file) throws IOException {

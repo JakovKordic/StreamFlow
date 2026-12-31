@@ -1,5 +1,6 @@
 package com.streamflow.backend.integration;
 
+import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.media.MediaMetadata;
 import com.streamflow.backend.media.MediaFile;
@@ -17,12 +18,9 @@ import org.springframework.core.io.ClassPathResource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.io.InputStream;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = {
         "streamflow.storage.upload-dir=target/integration-test-storage",
@@ -100,6 +98,51 @@ class MediaProcessingIntegrationTest {
         assertTrue(Files.size(thumbnailFile) > 0);
     }
 
+    @Test
+    void shouldUploadAndProcessAudioFileEndToEnd() throws Exception {
+        ClassPathResource audioResource =
+                new ClassPathResource("media/test-audio.mp3");
+
+        MockMultipartFile file;
+
+        try (InputStream inputStream = audioResource.getInputStream()) {
+            file = new MockMultipartFile(
+                    "file",
+                    "test-audio.mp3",
+                    "audio/mpeg",
+                    inputStream
+            );
+        }
+
+        MediaFile uploadedFile = mediaFileService.upload(file);
+        uploadedMediaFileId = uploadedFile.getId();
+        originalStorageFilename = uploadedFile.getStoragePath();
+
+        assertEquals(
+                MediaStatus.UPLOADED,
+                mediaFileService.getMediaFile(uploadedFile.getId()).getMediaStatus()
+        );
+
+        mediaFileService.startProcessing(uploadedFile.getId());
+
+        MediaFile completedFile =
+                waitForStatus(uploadedFile.getId(), MediaStatus.COMPLETED);
+
+        assertEquals(MediaStatus.COMPLETED, completedFile.getMediaStatus());
+
+        Path transcodedFile =
+                mediaFileService.getFilePath(completedFile.getId());
+
+        assertTrue(Files.isRegularFile(transcodedFile));
+        assertTrue(Files.size(transcodedFile) > 0);
+
+        MediaMetadata metadata = ffprobeService.probeMetadata(transcodedFile);
+
+        assertEquals("aac", metadata.audioCodec());
+        assertEquals(5.0, metadata.duration(), 0.1);
+        assertNull(completedFile.getThumbnailPath());
+    }
+
     private MediaFile waitForStatus(Long mediaFileId, MediaStatus expectedStatus)
             throws InterruptedException {
 
@@ -151,7 +194,15 @@ class MediaProcessingIntegrationTest {
 
         storageService.delete(originalStorageFilename);
 
-        String transcodedFilename = originalStorageFilename + "-transcoded.mp4";
+        String filename = mediaFile.getFilename().toLowerCase();
+
+        String transcodedFilename = originalStorageFilename
+                + (filename.endsWith(".mp3")
+                || filename.endsWith(".wav")
+                || filename.endsWith(".ogg")
+                ? "-transcoded.m4a"
+                : "-transcoded.mp4");
+
         storageService.delete(transcodedFilename);
     }
 

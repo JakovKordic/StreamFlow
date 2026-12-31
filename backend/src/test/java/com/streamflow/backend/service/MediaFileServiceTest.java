@@ -4,6 +4,7 @@ import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
+import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
@@ -399,5 +400,56 @@ public class MediaFileServiceTest {
 
         verify(mediaFileRepository).findById(1L);
         verify(storageService).load("generated-uuid");
+    }
+
+    @Test
+    void shouldReturnOnlyAudioFiles() {
+        MediaFile audioFile = new MediaFile(
+                "audio.m4a",
+                "audio/mpeg",
+                1024L,
+                "generated-uuid"
+        );
+
+        MediaFile videoFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileRepository.findAllByContentTypeStartingWith("audio/"))
+                .thenReturn(List.of(audioFile));
+
+        List<MediaFile> mediaFiles =
+                mediaFileService.getMediaFilesByType(MediaType.AUDIO);
+
+        assertEquals(1, mediaFiles.size());
+        assertEquals(audioFile, mediaFiles.get(0));
+
+        verify(mediaFileRepository)
+                .findAllByContentTypeStartingWith("audio/");
+    }
+
+    @Test
+    void shouldReturnOnlyVideoFiles() {
+        MediaFile videoFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                1024L,
+                "generated-uuid"
+        );
+
+        when(mediaFileRepository.findAllByContentTypeStartingWith("video/"))
+                .thenReturn(List.of(videoFile));
+
+        List<MediaFile> mediaFiles =
+                mediaFileService.getMediaFilesByType(MediaType.VIDEO);
+
+        assertEquals(1, mediaFiles.size());
+        assertEquals(videoFile, mediaFiles.get(0));
+
+        verify(mediaFileRepository)
+                .findAllByContentTypeStartingWith("video/");
     }
 }

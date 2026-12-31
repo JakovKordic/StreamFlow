@@ -117,6 +117,15 @@ public class MediaFileService {
         return mediaFileRepository.findAll();
     }
 
+    public List<MediaFile> getMediaFilesByType(MediaType mediaType) {
+        String contentTypePrefix = switch (mediaType) {
+            case VIDEO -> "video/";
+            case AUDIO -> "audio/";
+        };
+
+        return mediaFileRepository.findAllByContentTypeStartingWith(contentTypePrefix);
+    }
+
     public Path getFilePath(Long mediaFileId) {
         MediaFile mediaFile = mediaFileRepository.findById(mediaFileId)
                 .orElseThrow(() -> new MediaFileNotFoundException(

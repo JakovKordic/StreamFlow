@@ -6,5 +6,7 @@ import com.streamflow.backend.media.MediaFile;
 import java.util.List;
 
 public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
-    List<MediaFile> id(Long id);
+
+    List<MediaFile> findAllByContentTypeStartingWith(String contentTypePrefix);
+
 }

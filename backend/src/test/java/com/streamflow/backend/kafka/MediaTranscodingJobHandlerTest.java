@@ -28,11 +28,23 @@ public class MediaTranscodingJobHandlerTest {
                 ffprobeService
         );
 
-        Path inputFile = Path.of("/tmp/original.mp4");
+        Path inputFile = Path.of("/tmp/original.webm");
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
         Path thumbnailFile = Path.of("/tmp/original-thumbnail.jpg");
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "vp9",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
         when(ffprobeService.probeMetadata(outputFile))
                 .thenReturn(new MediaMetadata(
                         MediaType.VIDEO,
@@ -62,6 +74,7 @@ public class MediaTranscodingJobHandlerTest {
                 MediaType.VIDEO
         );
         verify(mediaFileService, never()).failProcessing(1L);
+        verify(ffprobeService).probeMetadata(inputFile);
     }
 
     @Test
@@ -87,6 +100,18 @@ public class MediaTranscodingJobHandlerTest {
                 inputFile.toString()
         );
 
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
         doThrow(new IOException("FFmpeg failed"))
                 .when(ffmpegService).transcode(inputFile, outputFile);
 
@@ -95,7 +120,8 @@ public class MediaTranscodingJobHandlerTest {
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService, never())
                 .generateThumbnail(outputFile, thumbnailFile);
-        verifyNoInteractions(ffprobeService);
+        verify(ffprobeService).probeMetadata(inputFile);
+        verify(ffprobeService, never()).probeMetadata(outputFile);
         verify(mediaFileService, never()).completeProcessing(
                 job.mediaFileId(),
                 outputFile,
@@ -123,6 +149,18 @@ public class MediaTranscodingJobHandlerTest {
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
 
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
         when(ffprobeService.probeMetadata(outputFile))
                 .thenThrow(new IOException("Invalid video output"));
 
@@ -133,6 +171,7 @@ public class MediaTranscodingJobHandlerTest {
 
         assertThrows(IOException.class, () -> handler.handle(job));
 
+        verify(ffprobeService).probeMetadata(inputFile);
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
         verify(ffprobeService).probeMetadata(outputFile);
@@ -163,6 +202,18 @@ public class MediaTranscodingJobHandlerTest {
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
 
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
         MediaTranscodingJob job = new MediaTranscodingJob(
                 1L,
                 inputFile.toString()
@@ -180,7 +231,8 @@ public class MediaTranscodingJobHandlerTest {
             verify(ffmpegService).transcode(inputFile, outputFile);
             verify(ffmpegService, never())
                     .generateThumbnail(outputFile, thumbnailFile);
-            verifyNoInteractions(ffprobeService);
+            verify(ffprobeService).probeMetadata(inputFile);
+            verify(ffprobeService, never()).probeMetadata(outputFile);
             verify(mediaFileService, never()).completeProcessing(
                     job.mediaFileId(),
                     outputFile,
@@ -193,5 +245,70 @@ public class MediaTranscodingJobHandlerTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    @Test
+    void shouldHandleAudioTranscodingJobSuccessfully() throws Exception {
+        FfmpegService ffmpegService = mock(FfmpegService.class);
+        FfprobeService ffprobeService = mock(FfprobeService.class);
+        MediaFileService mediaFileService = mock(MediaFileService.class);
+
+        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
+                ffmpegService,
+                mediaFileService,
+                ffprobeService
+        );
+
+        Path inputFile = Path.of("/tmp/original.mp3");
+        Path outputFile = Path.of("/tmp/original-transcoded.m4a");
+
+        when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
+
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.AUDIO,
+                        null,
+                        "mp3",
+                        null,
+                        null,
+                        44100,
+                        2,
+                        5.0
+                ));
+
+        when(ffprobeService.probeMetadata(outputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.AUDIO,
+                        null,
+                        "aac",
+                        null,
+                        null,
+                        44100,
+                        2,
+                        5.0
+                ));
+
+        MediaTranscodingJob job = new MediaTranscodingJob(
+                1L,
+                inputFile.toString()
+        );
+
+        handler.handle(job);
+
+        verify(ffmpegService).transcodeAudio(inputFile, outputFile);
+        verify(ffmpegService, never()).transcode(inputFile, outputFile);
+        verify(ffmpegService, never()).generateThumbnail(any(), any());
+
+        verify(ffprobeService).probeMetadata(inputFile);
+        verify(ffprobeService).probeMetadata(outputFile);
+
+        verify(mediaFileService).completeProcessing(
+                job.mediaFileId(),
+                outputFile,
+                null,
+                MediaType.AUDIO
+        );
+
+        verify(mediaFileService, never()).failProcessing(1L);
     }
 }

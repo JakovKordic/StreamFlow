@@ -5,6 +5,7 @@ import com.streamflow.backend.media.MediaMetadata;
 import com.streamflow.backend.service.FfmpegService;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.service.MediaFileService;
+import com.streamflow.backend.media.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -41,8 +42,17 @@ public class MediaTranscodingJobHandler {
                 ? fileName.substring(0, extensionIndex)
                 : fileName;
 
+        MediaMetadata inputMetadata = ffprobeService.probeMetadata(inputFile);
+
+        MediaType mediaType = inputMetadata.mediaType();
+
+        String outputExtension = switch (mediaType) {
+            case VIDEO -> ".mp4";
+            case AUDIO -> ".m4a";
+        };
+
         Path outputFile = inputFile.resolveSibling(
-                baseName + "-transcoded.mp4"
+                baseName + "-transcoded" + outputExtension
         );
 
         Path thumbnailFile = inputFile.resolveSibling(
@@ -50,15 +60,20 @@ public class MediaTranscodingJobHandler {
         );
         MediaMetadata metadata;
         try {
-            ffmpegService.transcode(inputFile, outputFile);
-            ffmpegService.generateThumbnail(outputFile, thumbnailFile);
+            if (mediaType == MediaType.VIDEO) {
+                ffmpegService.transcode(inputFile, outputFile);
+                ffmpegService.generateThumbnail(outputFile, thumbnailFile);
+            } else {
+                ffmpegService.transcodeAudio(inputFile, outputFile);
+            }
+
             metadata = ffprobeService.probeMetadata(outputFile);
 
             mediaFileService.completeProcessing(
                     job.mediaFileId(),
                     outputFile,
-                    thumbnailFile,
-                    metadata.mediaType()
+                    mediaType == MediaType.VIDEO ? thumbnailFile : null,
+                    mediaType
             );
 
             log.info(

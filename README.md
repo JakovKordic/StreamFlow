@@ -125,23 +125,6 @@ The project follows a feature-branch workflow:
 | `test/` | Test-related changes |
 | `chore/` | Maintenance and configuration |
 
-### Commit Convention
-
-Commit messages follow this format:
-
-```text
-<type>: <description>
-```
-
-Examples:
-
-- `feat: add media upload endpoint`
-- `fix: handle failed transcoding jobs`
-- `docs: update project README`
-- `test: add media processing tests`
-- `chore: configure Docker environment`
-
-Changes are submitted through Pull Requests before being merged into `main`.
 
 ## License
 

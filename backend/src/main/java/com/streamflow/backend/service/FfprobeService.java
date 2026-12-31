@@ -1,6 +1,7 @@
 package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.InvalidMediaFileException;
+import com.streamflow.backend.media.MediaType;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -48,28 +49,68 @@ public class FfprobeService {
         JsonNode root = objectMapper.readTree(json);
 
         JsonNode streams = root.get("streams");
+
         JsonNode videoStream = null;
+        JsonNode audioStream = null;
 
         for (JsonNode stream : streams) {
-            if ("video".equals(stream.get("codec_type").asString())) {
+            String codecType = stream.get("codec_type").asString();
+
+            if ("video".equals(codecType) && videoStream == null) {
                 videoStream = stream;
-                break;
+            }
+
+            if ("audio".equals(codecType) && audioStream == null) {
+                audioStream = stream;
             }
         }
 
-        if (videoStream == null) {
+        if (videoStream == null && audioStream == null) {
             throw new InvalidMediaFileException(
-                    "No video stream found in file: " + inputFile
+                    "No supported audio or video stream found in file: " + inputFile
             );
         }
 
-        String codecName = videoStream.get("codec_name").asString();
-        int width = videoStream.get("width").asInt();
-        int height = videoStream.get("height").asInt();
+        String videoCodec = videoStream != null
+                ? videoStream.get("codec_name").asString()
+                : null;
+
+        String audioCodec = audioStream != null
+                ? audioStream.get("codec_name").asString()
+                : null;
+
+        Integer width = videoStream != null
+                ? videoStream.get("width").asInt()
+                : null;
+
+        Integer height = videoStream != null
+                ? videoStream.get("height").asInt()
+                : null;
+
+        Integer sampleRate = audioStream != null
+                ? Integer.valueOf(audioStream.get("sample_rate").asString())
+                : null;
+
+        Integer channels = audioStream != null
+                ? audioStream.get("channels").asInt()
+                : null;
 
         JsonNode format = root.get("format");
         double duration = format.get("duration").asDouble();
 
-        return new MediaMetadata(codecName, width, height, duration);
+        MediaType mediaType = videoStream != null
+                ? MediaType.VIDEO
+                : MediaType.AUDIO;
+
+        return new MediaMetadata(
+                mediaType,
+                videoCodec,
+                audioCodec,
+                width,
+                height,
+                sampleRate,
+                channels,
+                duration
+        );
     }
 }

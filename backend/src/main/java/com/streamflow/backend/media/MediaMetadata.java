@@ -1,8 +1,12 @@
 package com.streamflow.backend.media;
 
 public record MediaMetadata(
-        String codecName,
-        int width,
-        int height,
+        MediaType mediaType,
+        String videoCodec,
+        String audioCodec,
+        Integer width,
+        Integer height,
+        Integer sampleRate,
+        Integer channels,
         double duration
 ) {}

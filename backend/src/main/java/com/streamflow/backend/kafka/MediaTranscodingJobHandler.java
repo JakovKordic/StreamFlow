@@ -61,11 +61,13 @@ public class MediaTranscodingJobHandler {
             );
 
             log.info(
-                    "Successfully transcoded media file {}: {}x{}, codec={}, duration={}s",
+                    "Successfully transcoded media file {}: type={}, videoCodec={}, audioCodec={}, resolution={}x{}, duration={}s",
                     job.mediaFileId(),
+                    metadata.mediaType(),
+                    metadata.videoCodec(),
+                    metadata.audioCodec(),
                     metadata.width(),
                     metadata.height(),
-                    metadata.codecName(),
                     metadata.duration()
             );
         } catch (InterruptedException e) {

@@ -45,6 +45,39 @@ public class FfmpegService {
         }
     }
 
+    public void transcodeAudio(Path inputFile, Path outputFile)
+            throws IOException, InterruptedException {
+
+        List<String> command = List.of(
+                "ffmpeg",
+                "-y",
+                "-i", inputFile.toString(),
+                "-vn",
+                "-c:a", "aac",
+                "-b:a", "192k",
+                outputFile.toString()
+        );
+
+        ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.redirectErrorStream(true);
+
+        Process process = processBuilder.start();
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        try (var inputStream = process.getInputStream()) {
+            inputStream.transferTo(output);
+        }
+
+        int exitCode = process.waitFor();
+
+        if (exitCode != 0) {
+            throw new IOException(
+                    "FFmpeg audio transcoding failed: " + output
+            );
+        }
+    }
+
     public void generateThumbnail(Path inputFile, Path outputFile)
             throws IOException, InterruptedException {
         List<String> command = List.of(

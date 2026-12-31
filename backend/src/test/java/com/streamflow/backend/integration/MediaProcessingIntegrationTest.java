@@ -86,7 +86,7 @@ class MediaProcessingIntegrationTest {
 
         MediaMetadata metadata = ffprobeService.probeMetadata(transcodedFile);
 
-        assertEquals("h264", metadata.codecName());
+        assertEquals("h264", metadata.videoCodec());
         assertEquals(1280, metadata.width());
         assertEquals(720, metadata.height());
         assertEquals(5.0, metadata.duration(), 0.1);

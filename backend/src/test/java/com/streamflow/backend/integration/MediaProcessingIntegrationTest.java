@@ -1,6 +1,5 @@
 package com.streamflow.backend.integration;
 
-import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.media.MediaMetadata;
 import com.streamflow.backend.media.MediaFile;
@@ -14,18 +13,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.core.io.ClassPathResource;
-
-import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.io.InputStream;
+
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest(properties = {
         "streamflow.storage.upload-dir=target/integration-test-storage",
         "streamflow.storage.max-file-size=524288000"
 })
+@AutoConfigureMockMvc
 class MediaProcessingIntegrationTest {
     @Autowired
     private MediaFileService mediaFileService;
@@ -35,6 +41,8 @@ class MediaProcessingIntegrationTest {
     private MediaFileRepository mediaFileRepository;
     @Autowired
     private StorageService storageService;
+    @Autowired
+    private MockMvc mockMvc;
 
     private Long uploadedMediaFileId;
     private String originalStorageFilename;
@@ -182,15 +190,18 @@ class MediaProcessingIntegrationTest {
                 .findById(uploadedMediaFileId)
                 .orElse(null);
 
-        if (mediaFile != null) {
-            storageService.delete(mediaFile.getStoragePath());
-
-            if (mediaFile.getThumbnailPath() != null) {
-                storageService.delete(mediaFile.getThumbnailPath());
-            }
-
-            mediaFileRepository.deleteById(uploadedMediaFileId);
+        if (mediaFile == null) {
+            storageService.delete(originalStorageFilename);
+            return;
         }
+
+        storageService.delete(mediaFile.getStoragePath());
+
+        if (mediaFile.getThumbnailPath() != null) {
+            storageService.delete(mediaFile.getThumbnailPath());
+        }
+
+        mediaFileRepository.deleteById(uploadedMediaFileId);
 
         storageService.delete(originalStorageFilename);
 
@@ -226,5 +237,39 @@ class MediaProcessingIntegrationTest {
                 waitForStatus(uploadedFile.getId(), MediaStatus.FAILED);
 
         assertEquals(MediaStatus.FAILED, failedFile.getMediaStatus());
+    }
+
+    @Test
+    void shouldReturnTranscodedMediaFileThroughHttp() throws Exception {
+        ClassPathResource videoResource =
+                new ClassPathResource("media/test-video.mp4");
+
+        MockMultipartFile file;
+
+        try (InputStream inputStream = videoResource.getInputStream()) {
+            file = new MockMultipartFile(
+                    "file",
+                    "test-video.mp4",
+                    "video/mp4",
+                    inputStream
+            );
+        }
+
+        MediaFile uploadedFile = mediaFileService.upload(file);
+        uploadedMediaFileId = uploadedFile.getId();
+        originalStorageFilename = uploadedFile.getStoragePath();
+
+        mediaFileService.startProcessing(uploadedFile.getId());
+
+        MediaFile completedFile =
+                waitForStatus(uploadedFile.getId(), MediaStatus.COMPLETED);
+
+        Path transcodedFile = mediaFileService.getFilePath(completedFile.getId());
+        byte[] expectedContent = Files.readAllBytes(transcodedFile);
+
+        mockMvc.perform(get("/api/v1/media/{id}/content", uploadedFile.getId()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("video/mp4"))
+                .andExpect(content().bytes(expectedContent));
     }
 }

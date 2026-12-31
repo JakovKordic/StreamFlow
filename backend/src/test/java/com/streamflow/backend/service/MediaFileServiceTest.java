@@ -10,8 +10,8 @@ import com.streamflow.backend.media.MediaFile;
 import com.streamflow.backend.media.MediaStatus;
 import com.streamflow.backend.config.StorageProperties;
 
+import java.util.concurrent.CompletableFuture;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.List;
@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,8 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
-import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -43,6 +40,8 @@ public class MediaFileServiceTest {
     private StorageService storageService;
     @Mock
     private MediaTranscodingJobProducer mediaTranscodingJobProducer;
+    @Mock
+    private MediaProcessingFailureService failureService;
     @InjectMocks
     private MediaFileService mediaFileService;
     @Test
@@ -61,16 +60,21 @@ public class MediaFileServiceTest {
         TransactionSynchronizationManager.initSynchronization();
 
         try {
+            when(mediaTranscodingJobProducer.sendJob(any()))
+                    .thenReturn(CompletableFuture.completedFuture(null));
+
             mediaFileService.startProcessing(1L);
 
             assertEquals(MediaStatus.PROCESSING, mediaFile.getMediaStatus());
-            verify(mediaFileRepository).findById(1L);
+
             verify(mediaTranscodingJobProducer, never()).sendJob(any());
 
-            for (TransactionSynchronization synchronization :
-                    TransactionSynchronizationManager.getSynchronizations()) {
-                synchronization.afterCommit();
-            }
+            var synchronizations =
+                    TransactionSynchronizationManager.getSynchronizations();
+
+            assertEquals(1, synchronizations.size());
+
+            synchronizations.getFirst().afterCommit();
 
             verify(mediaTranscodingJobProducer).sendJob(
                     new MediaTranscodingJob(1L, "/uploads/video.mp4")

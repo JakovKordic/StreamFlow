@@ -321,4 +321,54 @@ class MediaFileControllerTest {
                 .andExpect(jsonPath("$.error")
                         .value("Thumbnail not found for media file: 1"));
     }
+
+    @Test
+    void shouldReturnOnlyAudioFiles() throws Exception {
+        MediaFile audioFile = new MediaFile(
+                "audio.m4a",
+                "audio/mp4",
+                1024L,
+                "uuid-audio"
+        );
+
+        when(mediaFileService.getMediaFilesByType(
+                com.streamflow.backend.media.MediaType.AUDIO
+        )).thenReturn(List.of(audioFile));
+
+        mockMvc.perform(get("/api/v1/media")
+                        .param("type", "AUDIO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].filename").value("audio.m4a"))
+                .andExpect(jsonPath("$[0].contentType").value("audio/mp4"));
+
+        verify(mediaFileService).getMediaFilesByType(
+                com.streamflow.backend.media.MediaType.AUDIO
+        );
+    }
+
+    @Test
+    void shouldReturnOnlyVideoFiles() throws Exception {
+        MediaFile videoFile = new MediaFile(
+                "video.mp4",
+                "video/mp4",
+                2048L,
+                "uuid-video"
+        );
+
+        when(mediaFileService.getMediaFilesByType(
+                com.streamflow.backend.media.MediaType.VIDEO
+        )).thenReturn(List.of(videoFile));
+
+        mockMvc.perform(get("/api/v1/media")
+                        .param("type", "VIDEO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].filename").value("video.mp4"))
+                .andExpect(jsonPath("$[0].contentType").value("video/mp4"));
+
+        verify(mediaFileService).getMediaFilesByType(
+                com.streamflow.backend.media.MediaType.VIDEO
+        );
+    }
 }

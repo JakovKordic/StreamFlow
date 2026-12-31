@@ -88,4 +88,15 @@ public class MediaFileController {
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .body(resource);
     }
+
+    @GetMapping("/{id}/thumbnail")
+    public ResponseEntity<Resource> getMediaFileThumbnail(@PathVariable Long id) {
+        Path thumbnailPath = mediaFileService.getThumbnailFilePath(id);
+
+        Resource resource = new FileSystemResource(thumbnailPath);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .body(resource);
+    }
 }

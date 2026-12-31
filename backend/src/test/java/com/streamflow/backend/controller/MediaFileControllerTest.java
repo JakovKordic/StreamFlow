@@ -280,4 +280,45 @@ class MediaFileControllerTest {
                 .andExpect(jsonPath("$.error")
                         .value("Stored file not found."));
     }
+
+    @Test
+    void shouldReturnMediaFileThumbnail() throws Exception {
+        Path thumbnailPath = tempDir.resolve("thumbnail.jpg");
+        byte[] imageContent = "test thumbnail content".getBytes();
+        Files.write(thumbnailPath, imageContent);
+
+        when(mediaFileService.getThumbnailFilePath(1L))
+                .thenReturn(thumbnailPath);
+
+        mockMvc.perform(get("/api/v1/media/1/thumbnail"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/jpeg"))
+                .andExpect(content().bytes(imageContent));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRetrievingThumbnailOfNonexistentMediaFile() throws Exception {
+        when(mediaFileService.getThumbnailFilePath(999L))
+                .thenThrow(new MediaFileNotFoundException(
+                        "Media file not found with id: 999"
+                ));
+
+        mockMvc.perform(get("/api/v1/media/999/thumbnail"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Media file not found with id: 999"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenThumbnailDoesNotExist() throws Exception {
+        when(mediaFileService.getThumbnailFilePath(1L))
+                .thenThrow(new StoredFileNotFoundException(
+                        "Thumbnail not found for media file: 1"
+                ));
+
+        mockMvc.perform(get("/api/v1/media/1/thumbnail"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error")
+                        .value("Thumbnail not found for media file: 1"));
+    }
 }

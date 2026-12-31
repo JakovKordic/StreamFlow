@@ -1,6 +1,7 @@
 package com.streamflow.backend.service;
 
 import com.streamflow.backend.exception.MediaFileNotFoundException;
+import com.streamflow.backend.exception.StoredFileNotFoundException;
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
 import com.streamflow.backend.repository.MediaFileRepository;
 import com.streamflow.backend.media.MediaFile;
@@ -122,6 +123,18 @@ public class MediaFileService {
                 ));
 
         return storageService.load(mediaFile.getStoragePath());
+    }
+
+    public Path getThumbnailFilePath(Long id) {
+        MediaFile mediaFile = mediaFileRepository.findById(id)
+                .orElseThrow(() -> new MediaFileNotFoundException(
+                        "Media file not found with id: " + id
+                ));
+
+        if (mediaFile.getThumbnailPath() == null) {
+            throw new StoredFileNotFoundException("Thumbnail not found for media file: " + id);
+        }
+        return storageService.load(mediaFile.getThumbnailPath());
     }
 
     @Transactional

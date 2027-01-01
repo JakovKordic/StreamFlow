@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Files;
 
 @Component
 public class MediaTranscodingJobHandler {
@@ -86,9 +87,44 @@ public class MediaTranscodingJobHandler {
                     metadata.height(),
                     metadata.duration()
             );
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw e;
+        } catch (IOException | InterruptedException | RuntimeException exception) {
+            cleanupFailedOutput(outputFile, thumbnailFile, exception);
+
+            if (exception instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+
+            throw exception;
+        }
+    }
+
+    private void cleanupFailedOutput(
+            Path outputFile,
+            Path thumbnailFile,
+            Exception originalException
+    ) {
+        try {
+            Files.deleteIfExists(outputFile);
+        } catch (IOException cleanupException) {
+            originalException.addSuppressed(cleanupException);
+
+            log.error(
+                    "Failed to delete incomplete transcoded file: {}",
+                    outputFile,
+                    cleanupException
+            );
+        }
+
+        try {
+            Files.deleteIfExists(thumbnailFile);
+        } catch (IOException cleanupException) {
+            originalException.addSuppressed(cleanupException);
+
+            log.error(
+                    "Failed to delete incomplete thumbnail file: {}",
+                    thumbnailFile,
+                    cleanupException
+            );
         }
     }
 }

@@ -1,6 +1,7 @@
 
 package com.streamflow.backend.config;
 
+import com.streamflow.backend.exception.MediaFileNotFoundException;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -59,7 +60,9 @@ public class KafkaTopicConfig {
                     MediaTranscodingJob job =
                             (MediaTranscodingJob) record.value();
 
-                    mediaFileService.failProcessing(job.mediaFileId());
+                    try {
+                        mediaFileService.failProcessing(job.mediaFileId());
+                    } catch (MediaFileNotFoundException ignored) {}
                 },
                 backOff
         );

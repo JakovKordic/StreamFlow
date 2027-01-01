@@ -22,6 +22,7 @@ public class StaleMediaProcessingService {
             LoggerFactory.getLogger(StaleMediaProcessingService.class);
 
     private static final long HEARTBEAT_TIMEOUT_MINUTES = 2;
+    private static final long QUEUED_JOB_TIMEOUT_MINUTES = 10;
 
     private final MediaFileRepository mediaFileRepository;
     private final StorageService storageService;
@@ -37,16 +38,21 @@ public class StaleMediaProcessingService {
     @Scheduled(fixedDelay = 60000)
     @Transactional
     public void checkForStaleProcessingFiles() {
+        checkForStaleWorkers();
+        checkForStaleQueuedJobs();
+    }
+
+    private void checkForStaleWorkers() {
         List<MediaFile> staleFiles = findStaleProcessingFiles();
 
         if (staleFiles.isEmpty()) {
             return;
         }
 
-        log.warn("Found {} stale media processing records.", staleFiles.size());
-
         LocalDateTime heartbeatCutoff =
                 LocalDateTime.now().minusMinutes(HEARTBEAT_TIMEOUT_MINUTES);
+
+        log.warn("Found {} stale worker records.", staleFiles.size());
 
         for (MediaFile staleMediaFile : staleFiles) {
             int updatedRows =
@@ -59,11 +65,43 @@ public class StaleMediaProcessingService {
 
             if (updatedRows == 1) {
                 log.warn(
-                        "Marked stale media file {} as FAILED.",
+                        "Marked stale worker job {} as FAILED.",
                         staleMediaFile.getId()
                 );
 
                 cleanupIncompleteOutputFiles(staleMediaFile);
+            }
+        }
+    }
+
+    private void checkForStaleQueuedJobs() {
+        List<MediaFile> queuedFiles = findStaleQueuedFiles();
+
+        if (queuedFiles.isEmpty()) {
+            return;
+        }
+
+        LocalDateTime processingCutoff =
+                LocalDateTime.now().minusMinutes(QUEUED_JOB_TIMEOUT_MINUTES);
+
+        log.warn("Found {} stale queued media jobs.", queuedFiles.size());
+
+        for (MediaFile queuedMediaFile : queuedFiles) {
+            int updatedRows =
+                    mediaFileRepository.markAsFailedIfJobWasNeverClaimed(
+                            queuedMediaFile.getId(),
+                            MediaStatus.PROCESSING,
+                            MediaStatus.FAILED,
+                            processingCutoff
+                    );
+
+            if (updatedRows == 1) {
+                log.warn(
+                        "Marked queued media job {} as FAILED because no worker claimed it.",
+                        queuedMediaFile.getId()
+                );
+
+                cleanupIncompleteOutputFiles(queuedMediaFile);
             }
         }
     }
@@ -76,6 +114,17 @@ public class StaleMediaProcessingService {
                 .findAllByMediaStatusAndWorkerLastHeartbeatAtBefore(
                         MediaStatus.PROCESSING,
                         heartbeatCutoff
+                );
+    }
+
+    public List<MediaFile> findStaleQueuedFiles() {
+        LocalDateTime processingCutoff =
+                LocalDateTime.now().minusMinutes(QUEUED_JOB_TIMEOUT_MINUTES);
+
+        return mediaFileRepository
+                .findAllByMediaStatusAndWorkerLastHeartbeatAtIsNullAndProcessingStartedAtBefore(
+                        MediaStatus.PROCESSING,
+                        processingCutoff
                 );
     }
 

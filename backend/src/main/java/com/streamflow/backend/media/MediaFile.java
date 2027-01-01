@@ -44,14 +44,15 @@ public class MediaFile {
         createdAt = LocalDateTime.now();
     }
 
-    public void markAsProcessing(){
-        if (this.mediaStatus == MediaStatus.UPLOADED){
+    public void markAsProcessing() {
+        if (this.mediaStatus == MediaStatus.UPLOADED) {
             this.mediaStatus = MediaStatus.PROCESSING;
             this.processingStartedAt = LocalDateTime.now();
-            this.workerLastHeartbeatAt = LocalDateTime.now();
-        }
-        else {
-            throw new IllegalStateException("Media file must be UPLOADED before processing.");
+            this.workerLastHeartbeatAt = null;
+        } else {
+            throw new IllegalStateException(
+                    "Media file must be UPLOADED before processing."
+            );
         }
     }
     public void markAsCompleted(){

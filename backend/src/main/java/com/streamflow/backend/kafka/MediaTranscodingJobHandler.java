@@ -48,11 +48,19 @@ public class MediaTranscodingJobHandler {
         ScheduledFuture<?> workerHeartbeatTask = null;
 
         try {
+            boolean heartbeatUpdated =
+                    mediaFileService.refreshWorkerHeartbeat(job.mediaFileId());
+
+            if (!heartbeatUpdated) {
+                throw new IllegalStateException(
+                        "Cannot start processing because media file is no longer PROCESSING."
+                );
+            }
+
             workerHeartbeatTask =
                     scheduleWorkerHeartbeat(job, workerHeartbeatExecutor);
 
             processMediaFile(job);
-
         } finally {
             if (workerHeartbeatTask != null) {
                 workerHeartbeatTask.cancel(true);

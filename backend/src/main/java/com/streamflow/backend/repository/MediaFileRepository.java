@@ -32,6 +32,11 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
             LocalDateTime cutoff
     );
 
+    List<MediaFile> findAllByMediaStatusAndWorkerLastHeartbeatAtIsNullAndProcessingStartedAtBefore(
+            MediaStatus status,
+            LocalDateTime cutoff
+    );
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
     UPDATE MediaFile mediaFile
@@ -60,5 +65,23 @@ public interface MediaFileRepository extends JpaRepository<MediaFile, Long> {
             @Param("processingStatus") MediaStatus processingStatus,
             @Param("failedStatus") MediaStatus failedStatus,
             @Param("heartbeatCutoff") LocalDateTime heartbeatCutoff
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+    UPDATE MediaFile mediaFile
+    SET mediaFile.mediaStatus = :failedStatus,
+        mediaFile.processingStartedAt = null,
+        mediaFile.workerLastHeartbeatAt = null
+    WHERE mediaFile.id = :mediaFileId
+      AND mediaFile.mediaStatus = :processingStatus
+      AND mediaFile.workerLastHeartbeatAt IS NULL
+      AND mediaFile.processingStartedAt < :processingCutoff
+    """)
+    int markAsFailedIfJobWasNeverClaimed(
+            @Param("mediaFileId") Long mediaFileId,
+            @Param("processingStatus") MediaStatus processingStatus,
+            @Param("failedStatus") MediaStatus failedStatus,
+            @Param("processingCutoff") LocalDateTime processingCutoff
     );
 }

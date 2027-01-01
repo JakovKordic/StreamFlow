@@ -1,9 +1,20 @@
 "use client";
 
 import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 
 export default function ThemeToggle() {
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
     const { theme, setTheme } = useTheme();
+
+    if (!mounted) {
+        return null;
+    }
 
     return (
         <button

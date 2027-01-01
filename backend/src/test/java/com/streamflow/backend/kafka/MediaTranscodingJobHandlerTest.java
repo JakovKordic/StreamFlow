@@ -14,8 +14,14 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
 
 public class MediaTranscodingJobHandlerTest {
+    @TempDir
+    Path tempDir;
+
     @Test
     void shouldHandleTranscodingJobSuccessfully() throws Exception {
         FfmpegService ffmpegService = mock(FfmpegService.class);
@@ -310,5 +316,109 @@ public class MediaTranscodingJobHandlerTest {
         );
 
         verify(mediaFileService, never()).failProcessing(1L);
+    }
+
+    @Test
+    void shouldDeleteIncompleteOutputAndThumbnailWhenProcessingFails() throws Exception {
+        FfmpegService ffmpegService = mock(FfmpegService.class);
+        FfprobeService ffprobeService = mock(FfprobeService.class);
+        MediaFileService mediaFileService = mock(MediaFileService.class);
+
+        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
+                ffmpegService,
+                mediaFileService,
+                ffprobeService
+        );
+
+        Path inputFile = tempDir.resolve("original.mp4");
+        Path outputFile = tempDir.resolve("original-transcoded.mp4");
+        Path thumbnailFile = tempDir.resolve("original-thumbnail.jpg");
+
+        Files.writeString(inputFile, "original media");
+
+        when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
+
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
+        doAnswer(invocation -> {
+            Files.writeString(outputFile, "incomplete video");
+            return null;
+        }).when(ffmpegService).transcode(inputFile, outputFile);
+
+        doAnswer(invocation -> {
+            Files.writeString(thumbnailFile, "incomplete thumbnail");
+            return null;
+        }).when(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
+
+        when(ffprobeService.probeMetadata(outputFile))
+                .thenThrow(new IOException("Invalid video output"));
+
+        MediaTranscodingJob job = new MediaTranscodingJob(
+                1L,
+                inputFile.toString()
+        );
+
+        assertThrows(IOException.class, () -> handler.handle(job));
+
+        assertTrue(Files.exists(inputFile));
+        assertTrue(Files.notExists(outputFile));
+        assertTrue(Files.notExists(thumbnailFile));
+    }
+
+    @Test
+    void shouldPreserveOriginalExceptionWhenCleanupFails() throws Exception {
+        FfmpegService ffmpegService = mock(FfmpegService.class);
+        FfprobeService ffprobeService = mock(FfprobeService.class);
+        MediaFileService mediaFileService = mock(MediaFileService.class);
+
+        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
+                ffmpegService,
+                mediaFileService,
+                ffprobeService
+        );
+
+        Path inputFile = tempDir.resolve("original.mp4");
+        Path outputFile = tempDir.resolve("original-transcoded.mp4");
+
+        Files.writeString(inputFile, "original media");
+
+        when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
+
+        when(ffprobeService.probeMetadata(inputFile))
+                .thenReturn(new MediaMetadata(
+                        MediaType.VIDEO,
+                        "h264",
+                        null,
+                        1280,
+                        720,
+                        null,
+                        null,
+                        5.0
+                ));
+
+        IOException originalException = new IOException("FFmpeg failed");
+
+        doAnswer(invocation -> {
+            Files.writeString(outputFile, "incomplete video");
+            throw originalException;
+        }).when(ffmpegService).transcode(inputFile, outputFile);
+
+        IOException thrownException = assertThrows(
+                IOException.class,
+                () -> handler.handle(new MediaTranscodingJob(1L, inputFile.toString()))
+        );
+
+        assertTrue(thrownException == originalException);
+        assertTrue(Files.exists(inputFile));
     }
 }

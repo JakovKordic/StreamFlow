@@ -2,6 +2,7 @@
 package com.streamflow.backend.kafka;
 
 import com.streamflow.backend.service.MediaFileService;
+import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.times;
 import java.io.IOException;
 import com.streamflow.backend.exception.InvalidMediaFileException;
 
+@ActiveProfiles("test")
 @SpringBootTest
 class MediaTranscodingJobProducerIntegrationTest {
 

@@ -1,3 +1,4 @@
+
 package com.streamflow.backend.kafka;
 
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
@@ -6,39 +7,53 @@ import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.service.FfmpegService;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.service.MediaFileService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Files;
+class MediaTranscodingJobHandlerTest {
 
-public class MediaTranscodingJobHandlerTest {
     @TempDir
     Path tempDir;
 
-    @Test
-    void shouldHandleTranscodingJobSuccessfully() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
+    private FfmpegService ffmpegService;
+    private FfprobeService ffprobeService;
+    private MediaFileService mediaFileService;
+    private MediaTranscodingJobHandler handler;
 
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
+    @BeforeEach
+    void setUp() {
+        ffmpegService = mock(FfmpegService.class);
+        ffprobeService = mock(FfprobeService.class);
+        mediaFileService = mock(MediaFileService.class);
+
+        handler = new MediaTranscodingJobHandler(
                 ffmpegService,
                 mediaFileService,
                 ffprobeService
         );
 
+        // Worker uspješno osvježava heartbeat prije početka obrade.
+        when(mediaFileService.refreshWorkerHeartbeat(anyLong()))
+                .thenReturn(true);
+    }
+
+    @Test
+    void shouldHandleTranscodingJobSuccessfully() throws Exception {
         Path inputFile = Path.of("/tmp/original.webm");
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
         Path thumbnailFile = Path.of("/tmp/original-thumbnail.jpg");
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
+
         when(ffprobeService.probeMetadata(inputFile))
                 .thenReturn(new MediaMetadata(
                         MediaType.VIDEO,
@@ -63,48 +78,34 @@ public class MediaTranscodingJobHandlerTest {
                         5.0
                 ));
 
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
 
         handler.handle(job);
 
+        verify(mediaFileService).refreshWorkerHeartbeat(1L);
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
         verify(ffprobeService).probeMetadata(outputFile);
+
         verify(mediaFileService).completeProcessing(
                 job.mediaFileId(),
                 outputFile,
                 thumbnailFile,
                 MediaType.VIDEO
         );
+
         verify(mediaFileService, never()).failProcessing(1L);
         verify(ffprobeService).probeMetadata(inputFile);
     }
 
     @Test
     void shouldPropagateExceptionWhenFfmpegFails() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
-
         Path inputFile = Path.of("/tmp/original.mp4");
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
         Path thumbnailFile = Path.of("/tmp/original-thumbnail.jpg");
 
         when(mediaFileService.getFilePath(1L)).thenReturn(inputFile);
-
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
 
         when(ffprobeService.probeMetadata(inputFile))
                 .thenReturn(new MediaMetadata(
@@ -121,34 +122,32 @@ public class MediaTranscodingJobHandlerTest {
         doThrow(new IOException("FFmpeg failed"))
                 .when(ffmpegService).transcode(inputFile, outputFile);
 
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
+
         assertThrows(IOException.class, () -> handler.handle(job));
 
+        verify(mediaFileService).refreshWorkerHeartbeat(1L);
         verify(ffmpegService).transcode(inputFile, outputFile);
+
         verify(ffmpegService, never())
                 .generateThumbnail(outputFile, thumbnailFile);
+
         verify(ffprobeService).probeMetadata(inputFile);
         verify(ffprobeService, never()).probeMetadata(outputFile);
+
         verify(mediaFileService, never()).completeProcessing(
                 job.mediaFileId(),
                 outputFile,
                 thumbnailFile,
                 MediaType.VIDEO
         );
+
         verify(mediaFileService, never()).failProcessing(1L);
     }
 
     @Test
     void shouldPropagateExceptionWhenFfprobeFails() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
-
         Path inputFile = Path.of("/tmp/original.mp4");
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
         Path thumbnailFile = Path.of("/tmp/original-thumbnail.jpg");
@@ -170,38 +169,29 @@ public class MediaTranscodingJobHandlerTest {
         when(ffprobeService.probeMetadata(outputFile))
                 .thenThrow(new IOException("Invalid video output"));
 
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
 
         assertThrows(IOException.class, () -> handler.handle(job));
 
+        verify(mediaFileService).refreshWorkerHeartbeat(1L);
         verify(ffprobeService).probeMetadata(inputFile);
         verify(ffmpegService).transcode(inputFile, outputFile);
         verify(ffmpegService).generateThumbnail(outputFile, thumbnailFile);
         verify(ffprobeService).probeMetadata(outputFile);
+
         verify(mediaFileService, never()).completeProcessing(
                 job.mediaFileId(),
                 outputFile,
                 thumbnailFile,
                 MediaType.VIDEO
         );
+
         verify(mediaFileService, never()).failProcessing(1L);
     }
 
     @Test
     void shouldRestoreInterruptFlagWhenProcessingIsInterrupted() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
-
         Path inputFile = Path.of("/tmp/original.mp4");
         Path outputFile = Path.of("/tmp/original-transcoded.mp4");
         Path thumbnailFile = Path.of("/tmp/original-thumbnail.jpg");
@@ -220,10 +210,8 @@ public class MediaTranscodingJobHandlerTest {
                         5.0
                 ));
 
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
 
         doThrow(new InterruptedException("Processing interrupted"))
                 .when(ffmpegService).transcode(inputFile, outputFile);
@@ -234,20 +222,26 @@ public class MediaTranscodingJobHandlerTest {
                     () -> handler.handle(job)
             );
 
+            verify(mediaFileService).refreshWorkerHeartbeat(1L);
             verify(ffmpegService).transcode(inputFile, outputFile);
+
             verify(ffmpegService, never())
                     .generateThumbnail(outputFile, thumbnailFile);
+
             verify(ffprobeService).probeMetadata(inputFile);
             verify(ffprobeService, never()).probeMetadata(outputFile);
+
             verify(mediaFileService, never()).completeProcessing(
                     job.mediaFileId(),
                     outputFile,
                     thumbnailFile,
                     MediaType.VIDEO
             );
+
             verify(mediaFileService, never()).failProcessing(1L);
 
             assertTrue(Thread.currentThread().isInterrupted());
+
         } finally {
             Thread.interrupted();
         }
@@ -255,16 +249,6 @@ public class MediaTranscodingJobHandlerTest {
 
     @Test
     void shouldHandleAudioTranscodingJobSuccessfully() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
-
         Path inputFile = Path.of("/tmp/original.mp3");
         Path outputFile = Path.of("/tmp/original-transcoded.m4a");
 
@@ -294,13 +278,12 @@ public class MediaTranscodingJobHandlerTest {
                         5.0
                 ));
 
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
 
         handler.handle(job);
 
+        verify(mediaFileService).refreshWorkerHeartbeat(1L);
         verify(ffmpegService).transcodeAudio(inputFile, outputFile);
         verify(ffmpegService, never()).transcode(inputFile, outputFile);
         verify(ffmpegService, never()).generateThumbnail(any(), any());
@@ -319,16 +302,8 @@ public class MediaTranscodingJobHandlerTest {
     }
 
     @Test
-    void shouldDeleteIncompleteOutputAndThumbnailWhenProcessingFails() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
+    void shouldDeleteIncompleteOutputAndThumbnailWhenProcessingFails()
+            throws Exception {
 
         Path inputFile = tempDir.resolve("original.mp4");
         Path outputFile = tempDir.resolve("original-transcoded.mp4");
@@ -363,10 +338,8 @@ public class MediaTranscodingJobHandlerTest {
         when(ffprobeService.probeMetadata(outputFile))
                 .thenThrow(new IOException("Invalid video output"));
 
-        MediaTranscodingJob job = new MediaTranscodingJob(
-                1L,
-                inputFile.toString()
-        );
+        MediaTranscodingJob job =
+                new MediaTranscodingJob(1L, inputFile.toString());
 
         assertThrows(IOException.class, () -> handler.handle(job));
 
@@ -377,16 +350,6 @@ public class MediaTranscodingJobHandlerTest {
 
     @Test
     void shouldPreserveOriginalExceptionWhenCleanupFails() throws Exception {
-        FfmpegService ffmpegService = mock(FfmpegService.class);
-        FfprobeService ffprobeService = mock(FfprobeService.class);
-        MediaFileService mediaFileService = mock(MediaFileService.class);
-
-        MediaTranscodingJobHandler handler = new MediaTranscodingJobHandler(
-                ffmpegService,
-                mediaFileService,
-                ffprobeService
-        );
-
         Path inputFile = tempDir.resolve("original.mp4");
         Path outputFile = tempDir.resolve("original-transcoded.mp4");
 
@@ -415,7 +378,9 @@ public class MediaTranscodingJobHandlerTest {
 
         IOException thrownException = assertThrows(
                 IOException.class,
-                () -> handler.handle(new MediaTranscodingJob(1L, inputFile.toString()))
+                () -> handler.handle(
+                        new MediaTranscodingJob(1L, inputFile.toString())
+                )
         );
 
         assertTrue(thrownException == originalException);

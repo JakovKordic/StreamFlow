@@ -37,8 +37,10 @@ body {
   width: 100%;
   background: linear-gradient(
           90deg,
-          transparent 0%,
-          #4c00b0 50%,
-          transparent 100%
+          rgba(76, 0, 176, 0.8) 0%,
+          rgba(76, 0, 176, 0.35) 25%,
+          rgba(76, 0, 176, 0.05) 50%,
+          rgba(76, 0, 176, 0.35) 75%,
+          rgba(76, 0, 176, 0.8) 100%
   );
 }

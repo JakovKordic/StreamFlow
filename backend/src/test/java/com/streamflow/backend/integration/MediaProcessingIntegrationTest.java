@@ -25,8 +25,10 @@ import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+@ActiveProfiles("test")
 @SpringBootTest(properties = {
         "streamflow.storage.upload-dir=target/integration-test-storage",
         "streamflow.storage.max-file-size=524288000"

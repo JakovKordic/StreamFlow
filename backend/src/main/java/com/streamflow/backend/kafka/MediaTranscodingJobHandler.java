@@ -1,18 +1,23 @@
+
 package com.streamflow.backend.kafka;
 
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
 import com.streamflow.backend.media.MediaMetadata;
+import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.service.FfmpegService;
 import com.streamflow.backend.service.FfprobeService;
 import com.streamflow.backend.service.MediaFileService;
-import com.streamflow.backend.media.MediaType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 @Component
 public class MediaTranscodingJobHandler {
@@ -34,18 +39,74 @@ public class MediaTranscodingJobHandler {
         this.ffprobeService = ffprobeService;
     }
 
-    public void handle(MediaTranscodingJob job) throws IOException, InterruptedException {
+    public void handle(MediaTranscodingJob job)
+            throws IOException, InterruptedException {
+
+        ScheduledExecutorService workerHeartbeatExecutor =
+                Executors.newSingleThreadScheduledExecutor();
+
+        ScheduledFuture<?> workerHeartbeatTask = null;
+
+        try {
+            workerHeartbeatTask =
+                    scheduleWorkerHeartbeat(job, workerHeartbeatExecutor);
+
+            processMediaFile(job);
+
+        } finally {
+            if (workerHeartbeatTask != null) {
+                workerHeartbeatTask.cancel(true);
+            }
+
+            workerHeartbeatExecutor.shutdownNow();
+        }
+    }
+
+    private ScheduledFuture<?> scheduleWorkerHeartbeat(
+            MediaTranscodingJob job,
+            ScheduledExecutorService workerHeartbeatExecutor
+    ) {
+        return workerHeartbeatExecutor.scheduleAtFixedRate(
+                () -> {
+                    try {
+                        boolean heartbeatUpdated =
+                                mediaFileService.refreshWorkerHeartbeat(
+                                        job.mediaFileId()
+                                );
+
+                        if (!heartbeatUpdated) {
+                            log.warn(
+                                    "Worker heartbeat was not updated for media file {}. "
+                                            + "The media file may no longer be PROCESSING.",
+                                    job.mediaFileId()
+                            );
+                        }
+
+                    } catch (RuntimeException exception) {
+                        log.error(
+                                "Worker failed to refresh heartbeat for media file {}",
+                                job.mediaFileId(),
+                                exception
+                        );
+                    }
+                },
+                30,
+                30,
+                TimeUnit.SECONDS
+        );
+    }
+
+    private void processMediaFile(MediaTranscodingJob job)
+            throws IOException, InterruptedException {
+
         Path inputFile = mediaFileService.getFilePath(job.mediaFileId());
 
-        String fileName = inputFile.getFileName().toString();
-        int extensionIndex = fileName.lastIndexOf('.');
-        String baseName = extensionIndex > 0
-                ? fileName.substring(0, extensionIndex)
-                : fileName;
-
-        MediaMetadata inputMetadata = ffprobeService.probeMetadata(inputFile);
+        MediaMetadata inputMetadata =
+                ffprobeService.probeMetadata(inputFile);
 
         MediaType mediaType = inputMetadata.mediaType();
+
+        String baseName = getBaseName(inputFile);
 
         String outputExtension = switch (mediaType) {
             case VIDEO -> ".mp4";
@@ -59,16 +120,17 @@ public class MediaTranscodingJobHandler {
         Path thumbnailFile = inputFile.resolveSibling(
                 baseName + "-thumbnail.jpg"
         );
-        MediaMetadata metadata;
-        try {
-            if (mediaType == MediaType.VIDEO) {
-                ffmpegService.transcode(inputFile, outputFile);
-                ffmpegService.generateThumbnail(outputFile, thumbnailFile);
-            } else {
-                ffmpegService.transcodeAudio(inputFile, outputFile);
-            }
 
-            metadata = ffprobeService.probeMetadata(outputFile);
+        try {
+            transcodeMediaFile(
+                    inputFile,
+                    outputFile,
+                    thumbnailFile,
+                    mediaType
+            );
+
+            MediaMetadata outputMetadata =
+                    ffprobeService.probeMetadata(outputFile);
 
             mediaFileService.completeProcessing(
                     job.mediaFileId(),
@@ -80,13 +142,14 @@ public class MediaTranscodingJobHandler {
             log.info(
                     "Successfully transcoded media file {}: type={}, videoCodec={}, audioCodec={}, resolution={}x{}, duration={}s",
                     job.mediaFileId(),
-                    metadata.mediaType(),
-                    metadata.videoCodec(),
-                    metadata.audioCodec(),
-                    metadata.width(),
-                    metadata.height(),
-                    metadata.duration()
+                    outputMetadata.mediaType(),
+                    outputMetadata.videoCodec(),
+                    outputMetadata.audioCodec(),
+                    outputMetadata.width(),
+                    outputMetadata.height(),
+                    outputMetadata.duration()
             );
+
         } catch (IOException | InterruptedException | RuntimeException exception) {
             cleanupFailedOutput(outputFile, thumbnailFile, exception);
 
@@ -95,6 +158,31 @@ public class MediaTranscodingJobHandler {
             }
 
             throw exception;
+        }
+    }
+
+    private String getBaseName(Path inputFile) {
+        String fileName = inputFile.getFileName().toString();
+
+        int extensionIndex = fileName.lastIndexOf('.');
+
+        return extensionIndex > 0
+                ? fileName.substring(0, extensionIndex)
+                : fileName;
+    }
+
+    private void transcodeMediaFile(
+            Path inputFile,
+            Path outputFile,
+            Path thumbnailFile,
+            MediaType mediaType
+    ) throws IOException, InterruptedException {
+
+        if (mediaType == MediaType.VIDEO) {
+            ffmpegService.transcode(inputFile, outputFile);
+            ffmpegService.generateThumbnail(outputFile, thumbnailFile);
+        } else {
+            ffmpegService.transcodeAudio(inputFile, outputFile);
         }
     }
 

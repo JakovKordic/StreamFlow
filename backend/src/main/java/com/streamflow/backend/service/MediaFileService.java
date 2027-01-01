@@ -1,25 +1,28 @@
 package com.streamflow.backend.service;
 
+import com.streamflow.backend.config.StorageProperties;
 import com.streamflow.backend.exception.MediaFileNotFoundException;
 import com.streamflow.backend.exception.StoredFileNotFoundException;
+import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
 import com.streamflow.backend.kafka.dto.MediaTranscodingJob;
+import com.streamflow.backend.media.MediaFile;
+import com.streamflow.backend.media.MediaStatus;
 import com.streamflow.backend.media.MediaType;
 import com.streamflow.backend.repository.MediaFileRepository;
-import com.streamflow.backend.media.MediaFile;
-import com.streamflow.backend.config.StorageProperties;
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Set;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-import com.streamflow.backend.kafka.MediaTranscodingJobProducer;
-import java.nio.file.Files;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class MediaFileService {
@@ -224,5 +227,16 @@ public class MediaFileService {
                 ));
 
         mediaFile.markAsFailed();
+    }
+
+    @Transactional
+    public boolean refreshWorkerHeartbeat(Long mediaFileId) {
+        int updatedRows = mediaFileRepository.updateWorkerHeartbeatIfMediaFileIsProcessing(
+                mediaFileId,
+                MediaStatus.PROCESSING,
+                LocalDateTime.now()
+        );
+
+        return updatedRows == 1;
     }
 }

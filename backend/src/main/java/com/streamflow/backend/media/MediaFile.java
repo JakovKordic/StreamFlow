@@ -1,6 +1,7 @@
 package com.streamflow.backend.media;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -24,6 +25,10 @@ public class MediaFile {
     private String storagePath;
     @Column(name = "thumbnail_path", nullable = true, length = 1024)
     private String thumbnailPath;
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+    @Column(name = "worker_last_heartbeat_at")
+    private LocalDateTime workerLastHeartbeatAt;
 
     protected MediaFile() {}
     public MediaFile(String filename, String contentType, Long fileSize, String storagePath) {
@@ -42,6 +47,8 @@ public class MediaFile {
     public void markAsProcessing(){
         if (this.mediaStatus == MediaStatus.UPLOADED){
             this.mediaStatus = MediaStatus.PROCESSING;
+            this.processingStartedAt = LocalDateTime.now();
+            this.workerLastHeartbeatAt = LocalDateTime.now();
         }
         else {
             throw new IllegalStateException("Media file must be UPLOADED before processing.");
@@ -50,6 +57,8 @@ public class MediaFile {
     public void markAsCompleted(){
         if (this.mediaStatus == MediaStatus.PROCESSING){
             this.mediaStatus = MediaStatus.COMPLETED;
+            this.processingStartedAt = null;
+            this.workerLastHeartbeatAt = null;
         }
         else {
             throw new IllegalStateException("Media file must be PROCESSING before it's completed.");
@@ -58,6 +67,8 @@ public class MediaFile {
     public void markAsFailed(){
         if (this.mediaStatus == MediaStatus.PROCESSING){
             this.mediaStatus = MediaStatus.FAILED;
+            this.processingStartedAt = null;
+            this.workerLastHeartbeatAt = null;
         }
         else {
             throw new IllegalStateException("Media file must be PROCESSING before it fails.");
@@ -85,4 +96,6 @@ public class MediaFile {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getStoragePath() { return storagePath; }
     public String getThumbnailPath() { return thumbnailPath; }
+    public LocalDateTime getProcessingStartedAt() { return processingStartedAt; }
+    public LocalDateTime getWorkerLastHeartbeatAt() { return workerLastHeartbeatAt; }
 }

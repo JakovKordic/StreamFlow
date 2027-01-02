@@ -22,7 +22,7 @@ const navigationItems = [
 export default function Sidebar({ isOpen }: SidebarProps) {
     return (
         <aside
-            className={`flex shrink-0 flex-col overflow-hidden bg-background transition-[width] duration-300 ease-in-out ${
+            className={`flex shrink-0 flex-col overflow-hidden bg-sidebar transition-[width] duration-300 ease-in-out ${
                 isOpen ? "w-56" : "w-0"
             }`}
         >

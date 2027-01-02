@@ -23,10 +23,16 @@ export default function Sidebar({ isOpen }: SidebarProps) {
     return (
         <aside
             className={`flex shrink-0 flex-col overflow-hidden bg-background transition-[width] duration-300 ease-in-out ${
-                isOpen ? "w-60" : "w-0"
+                isOpen ? "w-56" : "w-0"
             }`}
         >
-            <nav className="flex flex-col gap-1 px-3 py-6">
+            <nav
+                className={`flex flex-col gap-1 px-3 py-6 transition-all duration-150 ease-in-out ${
+                    isOpen
+                        ? "translate-x-0 opacity-100"
+                        : "-translate-x-8 opacity-0"
+                }`}
+            >
                 {navigationItems.map((item) => {
                     const Icon = item.icon;
 

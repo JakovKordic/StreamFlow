@@ -8,7 +8,7 @@ type TopbarProps = {
 export default function Topbar({ onMenuClick }: TopbarProps) {
     return (
         <>
-            <header className="flex h-14 items-center justify-between pl-1 pr-2">
+            <header className="flex h-14 items-center justify-between pl-1 pr-2 bg-topbar">
                 <div className="flex items-center gap-2">
                     <button
                         onClick={onMenuClick}

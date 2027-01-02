@@ -1,4 +1,4 @@
-import { Menu } from "lucide-react";
+import { Menu, Settings } from "lucide-react";
 import ThemeToggle from "@/components/theme/theme-toggle";
 
 type TopbarProps = {
@@ -8,7 +8,7 @@ type TopbarProps = {
 export default function Topbar({ onMenuClick }: TopbarProps) {
     return (
         <>
-            <header className="flex h-14 items-center justify-between pl-1 pr-6">
+            <header className="flex h-14 items-center justify-between pl-1 pr-2">
                 <div className="flex items-center gap-2">
                     <button
                         onClick={onMenuClick}
@@ -23,8 +23,15 @@ export default function Topbar({ onMenuClick }: TopbarProps) {
                     </h1>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
                     <ThemeToggle />
+
+                    <button
+                        className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+                        aria-label="Settings"
+                    >
+                        <Settings size={20} strokeWidth={1.8} />
+                    </button>
                 </div>
             </header>
 

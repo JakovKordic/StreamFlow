@@ -23,7 +23,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
             <div className="flex min-h-0 flex-1">
                 <Sidebar isOpen={isSidebarOpen} />
-                <div className="gradient-separator-vertical" />
+
+                <div
+                    className={`gradient-separator-vertical transition-opacity duration-300 ease-in-out ${
+                        isSidebarOpen ? "opacity-100" : "opacity-0"
+                    }`}
+                />
 
                 <main className="min-w-0 flex-1">
                     {children}
